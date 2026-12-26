@@ -1,0 +1,150 @@
+/*
+ * One block per theme, as "R G B" so that Tailwind's opacity modifiers keep working.
+ * Contrast of every pair in use is checked by tests/unit/themes.test.ts.
+ * Chart colours: every pair stays distinguishable with a colour vision deficiency.
+ */
+/* On every [data-theme], so that a preview shows its own theme inside another one. */
+[data-theme],
+:root {
+  color-scheme: light;
+  --ink: 20 46 69;
+  --surface: 255 255 255;
+  --night-blue: 20 46 69;
+  --primary: 20 46 69;
+  --primary-hover: 35 82 132;
+  --danger: 185 42 54;
+  --slate-blue: 66 86 106;
+  --champagne: 228 191 137;
+  --champagne-soft: 252 243 228;
+  /* Champagne is too pale for lines and icons on white (3:1 minimum). */
+  --champagne-dark: 169 123 50;
+  --ivory: 251 249 247;
+  --soft-gray: 236 235 232;
+  --line: 236 235 232;
+  --wave: #3d6a7d;
+  --field-border: 211 216 221;
+  --real-line: 35 82 132;
+  --link: 29 95 166;
+  --tint-blue: 219 233 247;
+  --tint-green: 221 240 230;
+  --tint-red: 250 223 217;
+  --tint-gold: 249 233 208;
+  /* The docs/DESIGN.md functional colours are too pale for small text (4.5:1 minimum). */
+  --expense-text: 185 42 54;
+  --positive-text: 18 106 70;
+  --warning-text: 138 90 18;
+  --chart-logement: #1f3c6d;
+  --chart-alimentation: #de9c43;
+  --chart-transport: #259583;
+  --chart-loisirs: #6e5492;
+  --chart-sante: #54a2e0;
+  --chart-abonnements: #513717;
+  --chart-shopping: #d470b2;
+  --chart-epargne: #00672c;
+  --chart-autre: #c4c7c9;
+  --chart-custom-1: #778800;
+  --chart-custom-2: #6655dd;
+  --chart-custom-3: #bb2255;
+  --chart-income: #2a9d74;
+  --chart-expense: #b92a36;
+}
+
+/* Paper is white: a page printed from the dark theme takes the light one. */
+@media screen {
+  [data-theme="sombre"] {
+    color-scheme: dark;
+    --ink: 233 239 245;
+    --surface: 23 40 56;
+    --night-blue: 11 25 38;
+    --primary: 44 107 165;
+    --primary-hover: 35 88 138;
+    --danger: 190 50 62;
+    --slate-blue: 168 184 199;
+    --champagne-soft: 52 45 32;
+    --champagne-dark: 220 176 106;
+    --ivory: 15 30 44;
+    --soft-gray: 43 62 80;
+    --line: 43 62 80;
+    --field-border: 104 125 145;
+    --real-line: 127 178 228;
+    --link: 140 189 238;
+    --tint-blue: 31 58 86;
+    --tint-green: 24 66 50;
+    --tint-red: 82 38 42;
+    --tint-gold: 70 56 32;
+    --expense-text: 255 155 150;
+    --positive-text: 124 212 168;
+    --warning-text: 240 196 126;
+    --chart-logement: #0671c9;
+    --chart-alimentation: #f7bf68;
+    --chart-transport: #38c8bb;
+    --chart-loisirs: #c07ae9;
+    --chart-sante: #b7dcfd;
+    --chart-abonnements: #e87f15;
+    --chart-shopping: #a45489;
+    --chart-epargne: #248648;
+    --chart-autre: #958f86;
+    --chart-custom-1: #ffeeaa;
+    --chart-custom-2: #ccaaff;
+    --chart-custom-3: #dd4400;
+    --chart-income: #45b48c;
+    --chart-expense: #d4574c;
+  }
+}
+
+[data-theme="foret"] {
+  --ink: 24 52 43;
+  --night-blue: 24 59 48;
+  --primary: 24 59 48;
+  --primary-hover: 38 94 76;
+  --slate-blue: 68 88 80;
+  --champagne-soft: 249 243 227;
+  --ivory: 247 248 243;
+  --soft-gray: 229 234 226;
+  --line: 229 234 226;
+  --wave: #4b7a63;
+  --field-border: 205 215 207;
+  --real-line: 38 104 82;
+  --link: 24 101 76;
+  --tint-blue: 217 235 226;
+  --chart-logement: #1f3c6d;
+}
+
+[data-theme="contraste"] {
+  --ink: 0 0 0;
+  --night-blue: 0 20 40;
+  --primary: 0 20 40;
+  --primary-hover: 0 62 122;
+  --danger: 150 10 24;
+  --slate-blue: 45 55 65;
+  --champagne: 255 205 110;
+  --champagne-soft: 255 248 230;
+  --champagne-dark: 122 78 0;
+  --ivory: 255 255 255;
+  --soft-gray: 230 233 236;
+  --line: 112 122 132;
+  --field-border: 60 70 80;
+  --real-line: 0 62 122;
+  --link: 0 60 130;
+  --tint-blue: 226 239 255;
+  --tint-green: 222 246 232;
+  --tint-red: 255 229 226;
+  --tint-gold: 255 240 208;
+  --expense-text: 150 10 24;
+  --positive-text: 0 78 44;
+  --warning-text: 104 62 0;
+  --chart-logement: #032e69;
+  --chart-alimentation: #be791d;
+  --chart-transport: #009280;
+  --chart-loisirs: #9b31b2;
+  --chart-sante: #2a8eef;
+  --chart-abonnements: #47211d;
+  --chart-shopping: #c879b5;
+  --chart-epargne: #005211;
+  --chart-autre: #615e59;
+  --chart-custom-1: #551199;
+  --chart-custom-2: #aa5500;
+  --chart-custom-3: #663355;
+  --chart-income: #1d8a61;
+  --chart-expense: #96101f;
+}

@@ -1,0 +1,319 @@
+openapi: 3.0.3
+info:
+  title: Finéa — Recurring Transactions API
+  version: "0.1.0"
+  description: >
+    Endpoints for this feature only (define, view, edit, deactivate/reactivate, and
+    delete recurring rules within a foyer). Listing and creating a rule, and listing a
+    foyer's transactions, each trigger an on-demand catch-up generation pass for that
+    foyer's active rules first (FR-004) — see data-model.md's Generation Algorithm.
+    Showing upcoming (not-yet-due) occurrences and projected balances are out of scope
+    and live in the later Dashboard & Balance Projection feature. Every endpoint
+    requires an authenticated session and foyer membership, reusing the Foyer & Members
+    feature's existing auth/session and `requireFoyerMember` middleware.
+servers:
+  - url: /api
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: finea_session
+
+  schemas:
+    TransactionType:
+      type: string
+      enum: [expense, income]
+
+    TransactionCategory:
+      type: string
+      enum:
+        [logement, alimentation, transport, loisirs, sante, abonnements, shopping, epargne, autre,
+         salaire, autres_revenus]
+
+    RecurringFrequency:
+      type: string
+      enum: [weekly, monthly, yearly]
+
+    RecurringRule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        foyerId: { type: string, format: uuid }
+        createdByUserId: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/TransactionType" }
+        category: { $ref: "#/components/schemas/TransactionCategory" }
+        amountCents:
+          type: integer
+          minimum: 1
+          description: Amount in EUR centimes (e.g., 1050 = 10,50 €)
+        frequency: { $ref: "#/components/schemas/RecurringFrequency" }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date, nullable: true }
+        note: { type: string, nullable: true }
+        active: { type: boolean }
+        nextOccurrenceDate:
+          type: string
+          format: date
+          nullable: true
+          description: Computed from lastGeneratedUntil/frequency; null when the rule is deactivated or has no future occurrence before its endDate
+        version:
+          type: integer
+          description: Optimistic-concurrency token; send back the value last read when editing, deactivating, reactivating, or deleting
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required:
+        [id, foyerId, createdByUserId, type, category, amountCents, frequency, startDate,
+         active, version, createdAt, updatedAt]
+
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+
+paths:
+  /foyers/{foyerId}/recurring-rules:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    get:
+      summary: List a foyer's recurring rules, active and deactivated (US2, FR-006)
+      description: >
+        Triggers catch-up generation for this foyer's active rules before listing
+        (FR-004).
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Every recurring rule of this foyer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RecurringRule" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+    post:
+      summary: Define a new recurring rule in this foyer (US1, FR-001, FR-002, FR-003)
+      description: >
+        Triggers catch-up generation for the new rule immediately after creation, so
+        any occurrence between startDate and today already exists as a real
+        transaction in the response that follows (FR-004).
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type: { $ref: "#/components/schemas/TransactionType" }
+                category: { $ref: "#/components/schemas/TransactionCategory" }
+                amountCents: { type: integer, minimum: 1 }
+                frequency: { $ref: "#/components/schemas/RecurringFrequency" }
+                startDate: { type: string, format: date }
+                endDate: { type: string, format: date }
+                note: { type: string }
+              required: [type, category, amountCents, frequency, startDate]
+      responses:
+        "201":
+          description: Rule created, attributed to the caller and this foyer, active
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringRule" }
+        "400":
+          description: Amount is zero/negative, category does not belong to the given type, or endDate is before startDate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/recurring-rules/suggestions:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    get:
+      summary: List what the members keep recording by hand and a rule could record
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Each series, with the next due date as the start date of the rule to create
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    type: { $ref: "#/components/schemas/TransactionType" }
+                    category: { $ref: "#/components/schemas/TransactionCategory" }
+                    amountCents: { type: integer, minimum: 1 }
+                    note: { type: string, nullable: true }
+                    frequency: { $ref: "#/components/schemas/RecurringFrequency" }
+                    count: { type: integer, minimum: 3, description: Transactions in the series }
+                    startDate: { type: string, format: date }
+                  required: [type, category, amountCents, note, frequency, count, startDate]
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/recurring-rules/{ruleId}:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: ruleId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    patch:
+      summary: Edit a rule's amount, category, frequency, note, or end date (US3, FR-007, FR-013)
+      description: >
+        Never alters any transaction the rule already generated (FR-007). startDate is
+        immutable and cannot be changed through this endpoint.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type: { $ref: "#/components/schemas/TransactionType" }
+                category: { $ref: "#/components/schemas/TransactionCategory" }
+                amountCents: { type: integer, minimum: 1 }
+                frequency: { $ref: "#/components/schemas/RecurringFrequency" }
+                endDate: { type: string, format: date, nullable: true }
+                note: { type: string, nullable: true }
+                version:
+                  type: integer
+                  description: The version last read by the caller; required for conflict detection
+              required: [version]
+      responses:
+        "200":
+          description: Rule updated; version incremented
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringRule" }
+        "400":
+          description: Amount is zero/negative, or category does not belong to the given type
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such rule in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Submitted version is stale — someone else changed this rule first; reload and retry (FR-013)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+    delete:
+      summary: Permanently delete a recurring rule (US4, FR-009, FR-013)
+      description: >
+        Never deletes any transaction the rule already generated — they survive with
+        their recurringRuleId reference cleared (FR-009).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: version
+          in: query
+          required: true
+          schema: { type: integer }
+          description: The version last read by the caller; required for conflict detection
+      responses:
+        "204":
+          description: Rule deleted
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such rule in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Submitted version is stale — someone else changed or deleted this rule first; reload and retry (FR-013)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/recurring-rules/{ruleId}/active:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: ruleId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    patch:
+      summary: Deactivate or reactivate a recurring rule (US4, FR-008, FR-013)
+      description: >
+        Deactivating stops further generation from that point on; reactivating resumes
+        generation going forward only — occurrences that fell due while deactivated are
+        not retroactively generated (data-model.md, State Transitions).
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                active: { type: boolean }
+                version:
+                  type: integer
+                  description: The version last read by the caller; required for conflict detection
+              required: [active, version]
+      responses:
+        "200":
+          description: Active status updated; version incremented
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringRule" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such rule in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Submitted version is stale — someone else changed this rule first; reload and retry (FR-013)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }

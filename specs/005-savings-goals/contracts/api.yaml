@@ -1,0 +1,264 @@
+openapi: 3.0.3
+info:
+  title: Finéa — Savings Goals API
+  version: "0.1.0"
+  description: >
+    Create, list, edit, and delete a foyer's savings goals, and record contributions and
+    withdrawals against them. Every write is version-gated (optimistic concurrency, FR-014).
+    A goal's saved amount, progress, achieved, and overdue state are always derived, never
+    stored (data-model.md). Recording a contribution or withdrawal also changes the foyer's
+    current balance as shown on the existing Dashboard (FR-004/FR-016) — that computation
+    lives in the Dashboard feature's own endpoint, not here. Requires an authenticated
+    session and foyer membership, reusing the existing auth/session and `requireFoyerMember`
+    middleware.
+servers:
+  - url: /api
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: finea_session
+
+  schemas:
+    GoalEntryType:
+      type: string
+      enum: [contribution, withdrawal]
+
+    SavingsGoal:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        foyerId: { type: string, format: uuid }
+        createdByUserId: { type: string, format: uuid }
+        name: { type: string }
+        targetAmountCents: { type: integer, minimum: 1 }
+        targetDate: { type: string, format: date, nullable: true }
+        savedAmountCents:
+          type: integer
+          description: Derived — sum of this goal's entries, contributions +, withdrawals - (FR-003, FR-005)
+        progressPercent:
+          type: integer
+          description: round(savedAmountCents / targetAmountCents * 100); not capped at 100
+        achieved: { type: boolean, description: savedAmountCents >= targetAmountCents (FR-009) }
+        overdue: { type: boolean, description: targetDate has passed and the goal isn't achieved (FR-010) }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required:
+        [id, foyerId, createdByUserId, name, targetAmountCents, targetDate, savedAmountCents,
+         progressPercent, achieved, overdue, version, createdAt, updatedAt]
+
+    GoalEntry:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        goalId: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/GoalEntryType" }
+        amountCents: { type: integer, minimum: 1 }
+        date: { type: string, format: date }
+        note: { type: string, nullable: true }
+        recordedByUserId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+      required: [id, goalId, type, amountCents, date, note, recordedByUserId, createdAt]
+
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+
+paths:
+  /foyers/{foyerId}/savings-goals:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    get:
+      summary: List the foyer's savings goals (US2, FR-008)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Every goal belonging to this foyer, each with its derived progress
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SavingsGoal" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+    post:
+      summary: Create a savings goal (US1, FR-001, FR-002)
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 1 }
+                targetAmountCents: { type: integer, minimum: 1 }
+                targetDate: { type: string, format: date, nullable: true }
+              required: [name, targetAmountCents]
+      responses:
+        "201":
+          description: The created goal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavingsGoal" }
+        "400":
+          description: targetAmountCents is zero/negative, or name is empty (FR-007)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/savings-goals/{goalId}:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: goalId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    patch:
+      summary: Edit a goal's name, target amount, or target date (US3, FR-011)
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 1 }
+                targetAmountCents: { type: integer, minimum: 1 }
+                targetDate: { type: string, format: date, nullable: true }
+                version: { type: integer }
+              required: [version]
+      responses:
+        "200":
+          description: The updated goal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavingsGoal" }
+        "400":
+          description: targetAmountCents is zero/negative, or name is empty (FR-007)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such goal in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: version does not match the goal's current version (FR-014)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+    delete:
+      summary: Delete a goal and its entry history (US3, FR-012)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: version
+          in: query
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such goal in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: version does not match the goal's current version (FR-014)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/savings-goals/{goalId}/entries:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: goalId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    post:
+      summary: Record a contribution or withdrawal (US1, US3, FR-003, FR-005, FR-006)
+      description: >
+        Also changes the foyer's current balance (increase for a withdrawal, decrease for a
+        contribution) as returned by the Dashboard feature's own endpoint (FR-004/FR-016) —
+        this response only returns the updated goal.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type: { $ref: "#/components/schemas/GoalEntryType" }
+                amountCents: { type: integer, minimum: 1 }
+                date: { type: string, format: date }
+                note: { type: string, nullable: true }
+                version: { type: integer }
+              required: [type, amountCents, date, version]
+      responses:
+        "201":
+          description: The goal, with its saved amount/progress updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavingsGoal" }
+        "400":
+          description: amountCents is zero/negative (FR-007), or a withdrawal exceeds the goal's current saved amount (FR-006)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such goal in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: version does not match the goal's current version (FR-014)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }

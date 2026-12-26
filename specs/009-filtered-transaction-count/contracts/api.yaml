@@ -1,0 +1,100 @@
+openapi: 3.0.3
+info:
+  title: Finéa — Filtered Row Count on Transaction Lists API
+  version: "0.1.0"
+  description: >
+    This feature's own addition on top of the existing Transaction Tracking (002) API: a
+    count endpoint mirroring the existing `GET /foyers/{foyerId}/transactions` list's filters.
+    It does not restate the unchanged parts of that API (record/list/edit/delete/verify a
+    transaction) — see its own contract for those. Requires an authenticated session and
+    foyer membership, reusing the existing auth/session and `requireFoyerMember` middleware.
+servers:
+  - url: /api
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: finea_session
+
+  schemas:
+    TransactionType:
+      type: string
+      enum: [expense, income]
+      description: Defined in 002's contract; referenced here for the count endpoint's own filters.
+
+    TransactionCategory:
+      type: string
+      enum:
+        [logement, alimentation, transport, loisirs, sante, abonnements, shopping, epargne, autre,
+         salaire, autres_revenus]
+      description: Defined in 002's contract; referenced here for the count endpoint's own filters.
+
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+
+paths:
+  /foyers/{foyerId}/transactions/count:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    get:
+      summary: Count a foyer's transactions matching the given filters (FR-001–FR-007)
+      description: >
+        Mirrors the filters accepted by the existing `GET /foyers/{foyerId}/transactions`
+        (002's contract) — `type`, `category`, `dateFrom`, `dateTo`, `q` — but never accepts
+        `limit`/`offset`: the count always covers every matching row, not a page of them
+        (data-model.md). Always exact, however large the foyer's history (Clarification Q1).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/TransactionType" }
+        - name: category
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/TransactionCategory" }
+        - name: dateFrom
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: dateTo
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, minLength: 1 }
+          description: Matches against the transaction note only, same as the list endpoint.
+      responses:
+        "200":
+          description: The number of transactions in this foyer matching every given filter together
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    minimum: 0
+                  incomeCents:
+                    type: integer
+                    description: Total of the matching incomes (Clarification 2026-12-25).
+                  expenseCents:
+                    type: integer
+                    description: Total of the matching expenses (Clarification 2026-12-25).
+                required: [count, incomeCents, expenseCents]
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }

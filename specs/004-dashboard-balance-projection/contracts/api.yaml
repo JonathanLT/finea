@@ -1,0 +1,110 @@
+openapi: 3.0.3
+info:
+  title: Finéa — Dashboard & Balance Projection API
+  version: "0.1.0"
+  description: >
+    A single read-only endpoint for this feature: the foyer's monthly overview (current
+    balance, recorded income/expenses, end-of-month balance, and upcoming occurrences)
+    for a given or default-current calendar month. Opening it also triggers the same
+    on-demand catch-up generation Transactions and Recurring Rules already perform
+    (FR-013) — see data-model.md's Computation Algorithm step 1. It never creates,
+    modifies, or deletes any transaction dated after today, nor any recurring rule.
+    Requires an authenticated session and foyer membership, reusing the Foyer & Members
+    feature's existing auth/session and `requireFoyerMember` middleware.
+servers:
+  - url: /api
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: finea_session
+
+  schemas:
+    TransactionType:
+      type: string
+      enum: [expense, income]
+
+    TransactionCategory:
+      type: string
+      enum:
+        [logement, alimentation, transport, loisirs, sante, abonnements, shopping, epargne, autre,
+         salaire, autres_revenus]
+
+    ProjectedOccurrence:
+      type: object
+      properties:
+        recurringRuleId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        type: { $ref: "#/components/schemas/TransactionType" }
+        category: { $ref: "#/components/schemas/TransactionCategory" }
+        amountCents: { type: integer, minimum: 1 }
+      required: [recurringRuleId, date, type, category, amountCents]
+
+    MonthlyOverview:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: "^\\d{4}-\\d{2}$"
+          description: The viewed month (YYYY-MM)
+        isPastMonth: { type: boolean }
+        currentBalanceCents:
+          type: integer
+          description: Sum of every recorded transaction dated on or before today (FR-001); independent of the viewed month
+        recordedIncomeCents: { type: integer }
+        recordedExpenseCents: { type: integer }
+        endOfMonthBalanceCents:
+          type: integer
+          description: Real (past month) or projected (current/future month) balance as of the viewed month's last day
+        endOfMonthBalanceIsProjected: { type: boolean }
+        upcomingOccurrences:
+          type: array
+          items: { $ref: "#/components/schemas/ProjectedOccurrence" }
+      required:
+        [month, isPastMonth, currentBalanceCents, recordedIncomeCents, recordedExpenseCents,
+         endOfMonthBalanceCents, endOfMonthBalanceIsProjected, upcomingOccurrences]
+
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+
+paths:
+  /foyers/{foyerId}/dashboard:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: month
+        in: query
+        required: false
+        schema: { type: string, pattern: "^\\d{4}-\\d{2}$" }
+        description: Month to view (YYYY-MM); defaults to the current month (US1, US3, FR-008)
+
+    get:
+      summary: Get the foyer's monthly overview (US1, US2, US3, FR-001–FR-013)
+      description: >
+        Triggers today's catch-up recurring-rule generation first (FR-013), then
+        computes every figure fresh from the Transaction and RecurringRule tables —
+        see data-model.md's Computation Algorithm.
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: The requested month's overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthlyOverview" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "400":
+          description: month query parameter is present but not in YYYY-MM form
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }

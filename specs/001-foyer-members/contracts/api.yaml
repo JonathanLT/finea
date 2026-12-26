@@ -1,0 +1,390 @@
+openapi: 3.0.3
+info:
+  title: Finéa — Foyer & Members API
+  version: "0.1.0"
+  description: >
+    Endpoints for this feature only (account creation/session, foyer lifecycle,
+    membership, and invitations). Transactions, recurring rules, and projections
+    are out of scope and live in later features.
+servers:
+  - url: /api
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: finea_session
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+      required: [id, email]
+
+    Foyer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        myRole: { type: string, enum: [admin, member] }
+      required: [id, name, myRole]
+
+    Member:
+      type: object
+      properties:
+        userId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { type: string, enum: [admin, member] }
+        joinedAt: { type: string, format: date-time }
+        isMe: { type: boolean, description: "True for the row matching the caller's own userId" }
+      required: [userId, email, role, joinedAt, isMe]
+
+    InvitationPreview:
+      type: object
+      properties:
+        foyerName: { type: string }
+        invitedEmail: { type: string, format: email }
+        status: { type: string, enum: [pending, accepted, expired, cancelled] }
+      required: [foyerName, invitedEmail, status]
+
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+
+paths:
+  /auth/signup:
+    post:
+      summary: Create a Finéa account (not invitation-linked)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+              required: [email, password]
+      responses:
+        "201":
+          description: Account created, session started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "409":
+          description: Email already registered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /auth/login:
+    post:
+      summary: Start a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string }
+                password: { type: string }
+              required: [email, password]
+      responses:
+        "200":
+          description: Session started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /auth/logout:
+    post:
+      summary: End the current session
+      security: [{ sessionCookie: [] }]
+      responses:
+        "204": { description: Session ended }
+
+  /foyers:
+    post:
+      summary: Create a foyer (FR-001). Caller becomes its first member and admin.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+              required: [name]
+      responses:
+        "201":
+          description: Foyer created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Foyer" }
+    get:
+      summary: List every foyer the caller belongs to (FR-008 — foyer switcher)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Foyers the caller is a member of
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Foyer" }
+
+  /foyers/{foyerId}:
+    delete:
+      summary: >
+        Delete a foyer permanently (FR-011). Admin-only, and only once they are its
+        sole remaining member (FR-012).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: foyerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Foyer deleted }
+        "403":
+          description: Caller is not this foyer's admin
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Foyer still has other members; remove them or wait for them to leave
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/members:
+    get:
+      summary: List a foyer's current members and roles (FR-005)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: foyerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Current members, any member may view
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Member" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/members/me:
+    delete:
+      summary: >
+        Leave this foyer (FR-006). Any member may leave if at least one other admin would
+        remain afterward; an admin who is the foyer's only admin is blocked (FR-012).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: foyerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Left the foyer; membership in other foyers is unaffected }
+        "409":
+          description: >
+            Caller is this foyer's only admin (must promote another member first), or its
+            sole remaining member (must delete the foyer instead)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/members/{userId}:
+    delete:
+      summary: >
+        Remove another member, admin or not (FR-010). Admin-only; cannot target the caller's
+        own userId (use `/members/me` to leave instead).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: foyerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Member removed }
+        "403":
+          description: Caller is not this foyer's admin, or targeted their own userId
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/members/{userId}/role:
+    patch:
+      summary: >
+        Promote another member to admin (FR-010). Does not remove the caller's own admin
+        role, so a foyer may end up with more than one admin (FR-009). Admin-only; admin
+        cannot target their own userId.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: foyerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: { type: string, enum: [admin] }
+              required: [role]
+      responses:
+        "200":
+          description: Target promoted to admin; caller keeps their own admin role
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Member" }
+        "403":
+          description: Caller is not this foyer's admin, or targeted their own userId
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/invitations:
+    post:
+      summary: >
+        Invite a person by email (FR-002). Admin-only. Re-inviting an email with an
+        existing pending invitation refreshes it instead of creating a duplicate.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: foyerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+              required: [email]
+      responses:
+        "201": { description: Invitation created or refreshed }
+        "403":
+          description: Caller is not this foyer's admin
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: That email already belongs to this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/invitations/{invitationId}:
+    delete:
+      summary: Cancel a pending invitation before it is accepted (FR-010). Admin-only.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: foyerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: invitationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Invitation cancelled }
+        "403":
+          description: Caller is not this foyer's admin
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /invitations/{token}:
+    get:
+      summary: Look up a pending invitation by its token (public, no auth — accept-page preview)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Invitation found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitationPreview" }
+        "410":
+          description: Invitation is expired or cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No invitation with this token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /invitations/{token}/accept:
+    post:
+      summary: >
+        Accept an invitation (FR-003). If the caller has no session, `password` is
+        required and a new account is created using the invitation's email. If the
+        caller already has a session, the body is empty and the new membership is
+        simply added alongside any foyers they already belong to (FR-008).
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string, minLength: 8 }
+      responses:
+        "200":
+          description: Now a member of the foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Foyer" }
+        "410":
+          description: Invitation is expired or cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No invitation with this token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }

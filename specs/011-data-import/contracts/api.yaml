@@ -1,0 +1,342 @@
+openapi: 3.0.3
+info:
+  title: Finéa — Import Existing Financial Data API
+  version: "0.1.0"
+  description: >
+    Endpoints for this feature only (preview, confirm, list, view, and undo a transaction
+    import). Starting and undoing an import requires the caller to be an admin of the
+    foyer; viewing the list and detail only requires foyer membership. Every endpoint
+    reuses the existing session/auth and `requireFoyerMember`/`requireFoyerAdmin`
+    middleware.
+servers:
+  - url: /api
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: finea_session
+
+  schemas:
+    MissingOccurrence:
+      type: object
+      properties:
+        id: { type: string, format: uuid, description: The recorded transaction }
+        label: { type: string }
+        amountCents: { type: integer }
+        date: { type: string, format: date }
+      required: [id, label, amountCents, date]
+    ImportRowIssue:
+      type: object
+      properties:
+        rowNumber:
+          type: integer
+          minimum: 1
+          description: 1-based position of the row in the uploaded file (header excluded)
+        reason:
+          type: string
+          description: Human-readable, French explanation of why the row was excluded
+      required: [rowNumber, reason]
+
+    RecurringGroupSuggestion:
+      type: object
+      properties:
+        key:
+          type: string
+          description: Stable identifier for this group, echoed back in declinedRecurringGroupKeys on confirm
+        type: { $ref: "#/components/schemas/TransactionType" }
+        category: { $ref: "#/components/schemas/TransactionCategory" }
+        amountCents: { type: integer, minimum: 1 }
+        note:
+          type: string
+          description: The label its rows share, given to the Recurring Rule; absent when they differ
+        frequency: { type: string, enum: [weekly, monthly, yearly] }
+        rowNumbers:
+          type: array
+          items: { type: integer }
+          minItems: 3
+        startDate: { type: string, format: date }
+        lastDate: { type: string, format: date }
+      required: [key, type, category, amountCents, frequency, rowNumbers, startDate, lastDate]
+
+    GoalMapping:
+      type: object
+      properties:
+        goalName: { type: string }
+        rowNumbers:
+          type: array
+          items: { type: integer }
+        existingGoalId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Set if the name matched an existing goal; null if confirming will create a new one
+      required: [goalName, rowNumbers, existingGoalId]
+
+    LabelGroup:
+      type: object
+      description: The rows of a bank statement that share a label, dates and numbers aside (024)
+      properties:
+        key: { type: string, description: "Key of this label in the confirmation's `categories`" }
+        label: { type: string }
+        type: { $ref: "#/components/schemas/TransactionType" }
+        category: { $ref: "#/components/schemas/TransactionCategory" }
+        known:
+          type: boolean
+          description: Whether the foyer or the file already gave it a category
+        count: { type: integer, minimum: 1 }
+        amountCents: { type: integer, minimum: 1 }
+      required: [key, label, type, category, known, count, amountCents]
+
+    ImportPreview:
+      type: object
+      properties:
+        fileName: { type: string }
+        totalRows: { type: integer, minimum: 0 }
+        importCount:
+          type: integer
+          minimum: 0
+          description: Rows that will become a transaction if confirmed as-is
+        verifiableCount:
+          type: integer
+          minimum: 0
+          description:
+            0 unless the file is a bank statement (024); the transactions it adds, plus those it
+            confirms and that nobody verified yet
+        duplicates:
+          type: array
+          items: { $ref: "#/components/schemas/ImportRowIssue" }
+        problems:
+          type: array
+          items: { $ref: "#/components/schemas/ImportRowIssue" }
+        missingOccurrences:
+          type: array
+          description:
+            Empty unless the file is a bank statement (024); what recurring rules recorded over the
+            same days and no row matches
+          items: { $ref: "#/components/schemas/MissingOccurrence" }
+        labels:
+          type: array
+          description: Empty unless the file is a bank statement (024); those to sort come first
+          items: { $ref: "#/components/schemas/LabelGroup" }
+        recurringGroups:
+          type: array
+          items: { $ref: "#/components/schemas/RecurringGroupSuggestion" }
+        goalMappings:
+          type: array
+          items: { $ref: "#/components/schemas/GoalMapping" }
+      required:
+        [fileName, totalRows, importCount, verifiableCount, duplicates, missingOccurrences, problems, labels, recurringGroups, goalMappings]
+
+    ImportBatch:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        foyerId: { type: string, format: uuid }
+        createdByUserId: { type: string, format: uuid }
+        fileName: { type: string }
+        totalRows: { type: integer }
+        importedCount: { type: integer }
+        duplicateCount: { type: integer }
+        problemCount: { type: integer }
+        undoneAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+      required:
+        [id, foyerId, createdByUserId, fileName, totalRows, importedCount, duplicateCount, problemCount, undoneAt, createdAt]
+
+    ImportBatchDetail:
+      allOf:
+        - $ref: "#/components/schemas/ImportBatch"
+        - type: object
+          properties:
+            affected:
+              type: object
+              description: What undoing this batch would also remove or warn about; zero once undoneAt is set
+              properties:
+                editedCount: { type: integer, minimum: 0 }
+                verifiedCount: { type: integer, minimum: 0 }
+                linkedGoalEntryCount: { type: integer, minimum: 0 }
+              required: [editedCount, verifiedCount, linkedGoalEntryCount]
+          required: [affected]
+
+    TransactionType:
+      type: string
+      enum: [expense, income]
+
+    TransactionCategory:
+      type: string
+      enum:
+        [logement, alimentation, transport, loisirs, sante, abonnements, shopping, epargne, autre,
+         salaire, autres_revenus]
+
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+
+paths:
+  /foyers/{foyerId}/imports/preview:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    post:
+      summary: Parse and analyze an uploaded CSV without creating anything (US2, FR-002, FR-005, FR-013)
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fileName: { type: string }
+                csv:
+                  type: string
+                  description: The text of the file, read client-side, CSV or OFX (024); max 10 MB (FR-010)
+              required: [fileName, csv]
+      responses:
+        "200":
+          description: Preview built
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportPreview" }
+        "400":
+          description: File unreadable or over the 10 MB limit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: Caller is not an admin of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/imports/confirm:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    post:
+      summary: Re-run the same analysis and persist its result (US1, US4, US5, FR-004, FR-006, FR-011, FR-012)
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fileName: { type: string }
+                csv: { type: string }
+                declinedRecurringGroupKeys:
+                  type: array
+                  items: { type: string }
+                  description: Keys from a prior preview's recurringGroups the admin chose not to create as a Recurring Rule
+                categories:
+                  type: object
+                  description: Category chosen for each label of the statement, by its key (024)
+                  additionalProperties: { $ref: "#/components/schemas/TransactionCategory" }
+                verify:
+                  type: boolean
+                  description: Mark as verified what the statement adds and what it confirms (024)
+              required: [fileName, csv]
+      responses:
+        "201":
+          description: Import batch created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportBatchDetail" }
+        "400":
+          description: File unreadable or over the 10 MB limit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: Caller is not an admin of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/imports:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    get:
+      summary: List past imports for this foyer, newest first (FR-016)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Past imports
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ImportBatch" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/imports/{importBatchId}:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: importBatchId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    get:
+      summary: View one past import, including what undoing it would affect (US3, FR-016)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Import batch detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportBatchDetail" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such import batch in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+    delete:
+      summary: Undo this import — removes every transaction, recurring rule, and goal entry it created (US3, FR-007)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "204":
+          description: Undone
+        "403":
+          description: Caller is not an admin of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such import batch in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Already undone
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }

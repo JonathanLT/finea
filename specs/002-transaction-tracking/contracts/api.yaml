@@ -1,0 +1,299 @@
+openapi: 3.0.3
+info:
+  title: Finéa — Transaction Tracking API
+  version: "0.1.0"
+  description: >
+    Endpoints for this feature only (record, view/filter, edit, delete, and verify
+    transactions within a foyer). Recurring transactions, balance calculation, and
+    balance projection are out of scope and live in later features. Every endpoint
+    requires an authenticated session and foyer membership, reusing the Foyer & Members
+    feature's existing auth/session and `requireFoyerMember` middleware.
+servers:
+  - url: /api
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: finea_session
+
+  schemas:
+    TransactionType:
+      type: string
+      enum: [expense, income]
+
+    TransactionCategory:
+      type: string
+      enum:
+        [logement, alimentation, transport, loisirs, sante, abonnements, shopping, epargne, autre,
+         salaire, autres_revenus]
+
+    Transaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        foyerId: { type: string, format: uuid }
+        recordedByUserId: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/TransactionType" }
+        category: { $ref: "#/components/schemas/TransactionCategory" }
+        amountCents:
+          type: integer
+          minimum: 1
+          description: Amount in EUR centimes (e.g., 1050 = 10,50 €)
+        date: { type: string, format: date }
+        note: { type: string, nullable: true }
+        verified: { type: boolean }
+        version:
+          type: integer
+          description: Optimistic-concurrency token; send back the value last read when editing, deleting, or verifying
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required:
+        [id, foyerId, recordedByUserId, type, category, amountCents, date, verified, version, createdAt, updatedAt]
+
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+
+paths:
+  /foyers/{foyerId}/transactions:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    get:
+      summary: List a foyer's transactions, optionally filtered (US2, FR-004, FR-005)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/TransactionType" }
+        - name: category
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/TransactionCategory" }
+        - name: dateFrom
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: dateTo
+          in: query
+          required: false
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Every transaction of this foyer matching the given filters, most recent first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Transaction" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+    post:
+      summary: Record a new transaction in this foyer (US1, FR-001, FR-002, FR-003)
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type: { $ref: "#/components/schemas/TransactionType" }
+                category: { $ref: "#/components/schemas/TransactionCategory" }
+                amountCents: { type: integer, minimum: 1 }
+                date: { type: string, format: date }
+                note: { type: string }
+              required: [type, category, amountCents, date]
+      responses:
+        "201":
+          description: Transaction recorded, attributed to the caller and this foyer, unverified
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transaction" }
+        "400":
+          description: Amount is zero/negative, or category does not belong to the given type
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/transactions/labels:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    get:
+      summary: List the labels already given in this foyer, with the categories they went to
+      description: >
+        At most 200, the latest first. Labels of imported transactions are left out.
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: One entry per label, type and category
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    note: { type: string }
+                    type: { $ref: "#/components/schemas/TransactionType" }
+                    category: { $ref: "#/components/schemas/TransactionCategory" }
+                  required: [note, type, category]
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/transactions/{transactionId}:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: transactionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    patch:
+      summary: Edit a transaction's amount, type, category, date, or note (US3, FR-006, FR-012)
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type: { $ref: "#/components/schemas/TransactionType" }
+                category: { $ref: "#/components/schemas/TransactionCategory" }
+                amountCents: { type: integer, minimum: 1 }
+                date: { type: string, format: date }
+                note: { type: string }
+                version:
+                  type: integer
+                  description: The version last read by the caller; required for conflict detection
+              required: [version]
+      responses:
+        "200":
+          description: Transaction updated; version incremented
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transaction" }
+        "400":
+          description: Amount is zero/negative, or category does not belong to the given type
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such transaction in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Submitted version is stale — someone else changed or deleted this transaction first; reload and retry (FR-012)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+    delete:
+      summary: Permanently delete a transaction (US3, FR-007, FR-012)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: version
+          in: query
+          required: true
+          schema: { type: integer }
+          description: The version last read by the caller; required for conflict detection
+      responses:
+        "204":
+          description: Transaction deleted
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such transaction in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Submitted version is stale — someone else changed or deleted this transaction first; reload and retry (FR-012)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/transactions/{transactionId}/verified:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: transactionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    patch:
+      summary: Mark a transaction verified or un-verified (US4, FR-008, FR-009, FR-012)
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                verified: { type: boolean }
+                version:
+                  type: integer
+                  description: The version last read by the caller; required for conflict detection
+              required: [verified, version]
+      responses:
+        "200":
+          description: Verified status updated; version incremented
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transaction" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such transaction in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Submitted version is stale — someone else changed or deleted this transaction first; reload and retry (FR-012)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }

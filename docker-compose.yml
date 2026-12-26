@@ -1,0 +1,69 @@
+# `docker compose up -d --build` installs Finéa and updates it. Settings: .env, from .env.example.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: finea
+      POSTGRES_DB: finea
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U finea
+      interval: 5s
+      retries: 12
+
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://finea:${POSTGRES_PASSWORD}@db:5432/finea
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      FRONTEND_ORIGIN: https://${DOMAIN:?}
+      TRUST_PROXY_HOPS: 1
+      TZ: ${TZ:-Europe/Paris}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+      GOOGLE_REDIRECT_URI: https://${DOMAIN}/api/auth/google/callback
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:?}
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      BACKUP_DIR: /backups
+    # For the web server of this machine only: Docker's ports go around the firewall.
+    ports:
+      - "127.0.0.1:${APP_PORT:-3010}:3001"
+    volumes:
+      - ${BACKUP_PATH:-./sauvegardes}:/backups
+
+  # Only with COMPOSE_PROFILES=https, on a server that has no other site.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  db:
+  caddy_data:
+  caddy_config:

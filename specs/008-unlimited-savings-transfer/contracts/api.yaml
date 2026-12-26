@@ -1,0 +1,185 @@
+openapi: 3.0.3
+info:
+  title: Finéa — Unlimited Savings & Automatic Expense Transfers API
+  version: "0.1.0"
+  description: >
+    This feature's own additions on top of the existing Savings Goals (005) and Transaction
+    Tracking (002) APIs: designating/clearing a foyer's default savings goal, listing a goal's
+    entries with their origin, and the `isDefault`/`linkedGoalEntryId` fields added to the
+    existing `SavingsGoal`/`Transaction` schemas. It does not restate the unchanged parts of
+    those two APIs (create/list/edit/delete a goal, create/list/edit/delete a transaction) —
+    see their own contracts for those. Requires an authenticated session and foyer membership,
+    reusing the existing auth/session and `requireFoyerMember` middleware; no endpoint here is
+    admin-gated (research.md #8).
+servers:
+  - url: /api
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: finea_session
+
+  schemas:
+    GoalEntryOrigin:
+      type: string
+      enum: [manual, automatic]
+      description: "manual: recorded directly on the goal. automatic: mirrors an \"Épargne\" expense transaction (FR-003/FR-011)."
+
+    SavingsGoalIsDefaultField:
+      type: object
+      description: >
+        Added to the existing SavingsGoal schema (005/contracts/api.yaml) on every response
+        that returns a SavingsGoal (create, list, edit, entries-post, and this feature's
+        default-toggle endpoint below).
+      properties:
+        isDefault:
+          type: boolean
+          description: True if this goal is the foyer's current destinataire par défaut (research.md #2/#9).
+      required: [isDefault]
+
+    TransactionLinkedGoalEntryField:
+      type: object
+      description: >
+        Added to the existing Transaction schema (002/contracts) on every response that returns
+        a Transaction (record, list, edit).
+      properties:
+        linkedGoalEntryId:
+          type: string
+          format: uuid
+          nullable: true
+          description: >
+            Set when this "Épargne" expense has a matching automatic contribution (FR-003).
+            Null for every other transaction, and for an "Épargne" expense recorded while the
+            foyer has no default goal yet (FR-006) — until one is designated.
+
+    GoalEntry:
+      type: object
+      description: Extends 005's GoalEntry schema with `origin`.
+      properties:
+        id: { type: string, format: uuid }
+        goalId: { type: string, format: uuid }
+        type: { type: string, enum: [contribution, withdrawal] }
+        amountCents: { type: integer, minimum: 1 }
+        date: { type: string, format: date }
+        note: { type: string, nullable: true }
+        recordedByUserId: { type: string, format: uuid }
+        origin: { $ref: "#/components/schemas/GoalEntryOrigin" }
+        createdAt: { type: string, format: date-time }
+        updatedAt:
+          type: string
+          format: date-time
+          description: "Only ever moves for an `origin: automatic` entry, when its source transaction's amount/date changes (FR-008)."
+      required:
+        [id, goalId, type, amountCents, date, note, recordedByUserId, origin, createdAt, updatedAt]
+
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+
+paths:
+  /foyers/{foyerId}/savings-goals/{goalId}/default:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: goalId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    patch:
+      summary: Designate or clear this goal as the foyer's default recipient of automatic transfers (FR-004, FR-005, FR-007)
+      description: >
+        Mirrors the shape of the existing `PATCH /foyers/{foyerId}/transactions/{transactionId}/verified`
+        toggle. Setting `isDefault: true` makes this goal the foyer's sole default (clearing any
+        other goal's default status implicitly, since it is a single foyer-wide pointer — see
+        data-model.md) and runs the one-time backfill over every currently-unlinked "Épargne"
+        expense the foyer already has (FR-007). Setting `isDefault: false` clears the
+        designation if this goal currently holds it; a no-op otherwise.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isDefault: { type: boolean }
+                version: { type: integer }
+              required: [isDefault, version]
+      responses:
+        "200":
+          description: The updated goal (SavingsGoal, with isDefault reflecting the new state)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavingsGoalIsDefaultField" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such goal in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: version does not match the goal's current version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/savings-goals/{goalId}:
+    delete:
+      summary: Delete a goal (existing 005 endpoint — this feature adds one new rejection case)
+      description: >
+        Unchanged otherwise. New: rejected with 400 while this goal is the foyer's default
+        recipient of automatic transfers (FR-013) — the caller must first clear or move the
+        default designation via the `/default` endpoint above.
+      responses:
+        "400":
+          description: This goal is still the foyer's default recipient of automatic transfers (FR-013)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /foyers/{foyerId}/savings-goals/{goalId}/entries:
+    parameters:
+      - name: foyerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: goalId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    get:
+      summary: List a goal's entries, each tagged with its origin (FR-011, SC-004)
+      description: >
+        New endpoint — the existing `GET /foyers/{foyerId}/savings-goals` only ever returned
+        derived summary numbers, never the entries themselves.
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Every entry recorded against this goal, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/GoalEntry" }
+        "403":
+          description: Caller is not a member of this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No such goal in this foyer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }

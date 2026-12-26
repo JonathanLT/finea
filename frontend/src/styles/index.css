@@ -1,0 +1,147 @@
+@import "./themes.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-ivory font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-link;
+  }
+
+  input::placeholder {
+    @apply text-slate-blue opacity-100;
+  }
+
+  dialog::backdrop {
+    @apply bg-night-blue/60;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0s !important;
+      transition-duration: 0s !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-card border border-line bg-surface shadow-card;
+    animation: appear 200ms ease-out;
+  }
+
+  /* A line of a card's list: the hover helps to follow it from the name to the amount. */
+  .row {
+    @apply transition-colors duration-150 first:rounded-t-card last:rounded-b-card hover:bg-soft-gray/30;
+  }
+
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-sm whitespace-nowrap rounded-btn border border-transparent px-lg text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-primary text-white hover:bg-primary-hover;
+  }
+
+  .btn-secondary {
+    @apply border-field-border bg-surface text-ink hover:bg-soft-gray/50;
+  }
+
+  .btn-gold {
+    @apply rounded-badge bg-champagne text-night-blue hover:bg-champagne/90;
+  }
+
+  /* A name, whole on a phone however many lines it takes, on one line on a wider screen. */
+  .name {
+    @apply [overflow-wrap:anywhere] sm:truncate;
+  }
+
+  .field {
+    @apply min-h-11 w-full rounded-field border border-field-border bg-surface px-md text-sm text-ink disabled:bg-soft-gray/40;
+  }
+
+  /* A text field that suggests is not a list to choose from. Safari insists on showing the arrow. */
+  .field[list]::-webkit-calendar-picker-indicator {
+    display: none !important;
+  }
+  .field[list]::-webkit-list-button {
+    opacity: 0;
+  }
+
+  /* On an iPhone, a date is otherwise centred in a field wider than its column, and less high. */
+  .field[type="date"] {
+    @apply min-w-0 appearance-none;
+  }
+  .field::-webkit-date-and-time-value {
+    text-align: start;
+  }
+
+  select.field {
+    @apply appearance-none text-ellipsis bg-no-repeat pr-2xl;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237C8FA1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 10px center;
+  }
+
+  .field-label {
+    @apply mb-xs block text-sm font-medium;
+  }
+
+  .link {
+    @apply inline-flex items-center gap-xs text-sm text-link hover:underline;
+  }
+
+  .menu-item {
+    @apply flex min-h-11 w-full items-center gap-sm rounded-field px-md text-left text-sm hover:bg-soft-gray/50;
+  }
+}
+
+/* Softens the change from one page to another. */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Under 16px, iOS zooms in on a field that gets the focus, and stays so. */
+@media (pointer: coarse) {
+  .field,
+  [type="search"] {
+    font-size: 1rem;
+  }
+}
+
+/* On paper, neither the navigation nor what can only be clicked. */
+@media print {
+  header,
+  summary,
+  .btn {
+    display: none !important;
+  }
+
+  /*
+   * A list may well be longer than a page. Written as an attribute, or .card would @apply this too.
+   */
+  .card:not(ul),
+  [class~="rounded-card"],
+  li:not(:has(li)) {
+    break-inside: avoid;
+  }
+
+  h2 {
+    break-after: avoid;
+  }
+
+  * {
+    box-shadow: none !important;
+    print-color-adjust: exact;
+  }
+
+  body {
+    background: none;
+  }
+}

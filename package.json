@@ -1,0 +1,8 @@
+{
+  "name": "finea",
+  "private": true,
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "backup": "npm --prefix backend run -s backup"
+  }
+}

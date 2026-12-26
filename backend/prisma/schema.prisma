@@ -1,0 +1,425 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  googleId     String?  @unique
+  passwordHash String?
+  firstName    String?
+  lastName     String?
+  // The one of the Google account, as of the last sign-in.
+  pictureUrl   String?
+  // Chosen in the app; null until then, and emails are then written in French.
+  language     String?
+  createdAt    DateTime @default(now())
+
+  // Emails are opt-in (018-email-notifications FR-001).
+  notifyUpcoming Boolean @default(false)
+  notifyAlerts   Boolean @default(false)
+  notifyMonthly  Boolean @default(false)
+
+  memberships          FoyerMembership[]
+  sentInvitations      Invitation[]
+  recordedTransactions Transaction[]
+  recurringRules       RecurringRule[]
+  savingsGoals         SavingsGoal[]
+  goalEntries          GoalEntry[]
+  importBatches        ImportBatch[]
+  sentNotifications    SentNotification[]
+  pushSubscriptions    PushSubscription[]
+
+  @@map("users")
+}
+
+model Foyer {
+  id                   String   @id @default(uuid())
+  name                 String
+  // ISO 4217. Labels every amount of the foyer, which are never converted.
+  currency             String   @default("EUR")
+  // What the account held before the first movement recorded; may be negative.
+  openingBalanceCents  Int      @default(0)
+  defaultSavingsGoalId String?  @unique
+  createdAt            DateTime @default(now())
+
+  memberships        FoyerMembership[]
+  invitations        Invitation[]
+  transactions       Transaction[]
+  recurringRules     RecurringRule[]
+  savingsGoals       SavingsGoal[]
+  goalEntries        GoalEntry[]
+  importBatches      ImportBatch[]
+  budgets            CategoryBudget[]
+  categories         Category[]
+  accounts           Account[]
+  activity           ActivityEntry[]
+  defaultSavingsGoal SavingsGoal?      @relation("FoyerDefaultSavingsGoal", fields: [defaultSavingsGoalId], references: [id], onDelete: Restrict)
+
+  @@map("foyers")
+}
+
+enum FoyerRole {
+  admin
+  member
+}
+
+model FoyerMembership {
+  id       String    @id @default(uuid())
+  userId   String
+  foyerId  String
+  role     FoyerRole
+  joinedAt DateTime  @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foyer Foyer @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, foyerId])
+  @@index([foyerId])
+  @@map("foyer_memberships")
+}
+
+enum InvitationStatus {
+  pending
+  accepted
+  expired
+  cancelled
+}
+
+model Invitation {
+  id              String           @id @default(uuid())
+  foyerId         String
+  email           String
+  invitedByUserId String
+  tokenHash       String           @unique
+  status          InvitationStatus @default(pending)
+  createdAt       DateTime         @default(now())
+  expiresAt       DateTime
+
+  foyer     Foyer @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+  invitedBy User  @relation(fields: [invitedByUserId], references: [id])
+
+  @@index([foyerId])
+  @@map("invitations")
+}
+
+enum TransactionType {
+  expense
+  income
+  // From accountId to toAccountId: neither an expense nor an income.
+  transfer
+}
+
+enum AccountKind {
+  // For everyday use: part of the foyer's balance.
+  current
+  savings
+}
+
+// An account besides the main one, whose opening balance is the foyer's. Archived once it is empty,
+// so that its history keeps its name.
+model Account {
+  id                  String      @id @default(uuid())
+  foyerId             String
+  name                String
+  kind                AccountKind
+  openingBalanceCents Int         @default(0)
+  archivedAt          DateTime?
+  createdAt           DateTime    @default(now())
+
+  foyer                Foyer           @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+  transactions         Transaction[]   @relation("TransactionAccount")
+  transfersIn          Transaction[]   @relation("TransactionToAccount")
+  recurringRules       RecurringRule[] @relation("RecurringRuleAccount")
+  recurringTransfersIn RecurringRule[] @relation("RecurringRuleToAccount")
+
+  @@index([foyerId])
+  @@map("accounts")
+}
+
+// One of a foyer's own categories. Never deleted, only archived: what it sorted keeps its name.
+model Category {
+  id         String          @id @default(uuid())
+  foyerId    String
+  type       TransactionType
+  name       String
+  archivedAt DateTime?
+  createdAt  DateTime        @default(now())
+
+  foyer Foyer @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+
+  @@index([foyerId])
+  @@map("categories")
+}
+
+model Transaction {
+  id               String          @id @default(uuid())
+  foyerId          String
+  recordedByUserId String
+  recurringRuleId  String?
+  importBatchId    String?
+  // Null: the main account.
+  accountId        String?
+  toAccountId      String?
+  type             TransactionType
+  // A key of the app (transactions.validation.ts), or the id of a Category of the foyer.
+  category         String
+  amountCents      Int
+  date             DateTime        @db.Date
+  note             String?
+  verified         Boolean         @default(false)
+  version          Int             @default(1)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  foyer           Foyer          @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+  recordedBy      User           @relation(fields: [recordedByUserId], references: [id])
+  recurringRule   RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  importBatch     ImportBatch?   @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  account         Account?       @relation("TransactionAccount", fields: [accountId], references: [id], onDelete: NoAction)
+  toAccount       Account?       @relation("TransactionToAccount", fields: [toAccountId], references: [id], onDelete: NoAction)
+  linkedGoalEntry GoalEntry?
+  receipt         Receipt?
+
+  @@unique([recurringRuleId, date])
+  @@index([foyerId, date])
+  @@map("transactions")
+}
+
+/// The proof of a transaction, a photo or a PDF, deleted with it (015-transaction-receipts).
+// shortcut: the bytes are kept in the database, move them to a file store when backups get heavy.
+model Receipt {
+  transactionId String   @id
+  fileName      String
+  contentType   String
+  data          Bytes
+  createdAt     DateTime @default(now())
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@map("receipts")
+}
+
+enum RecurringFrequency {
+  weekly
+  monthly
+  yearly
+}
+
+model RecurringRule {
+  id                 String             @id @default(uuid())
+  foyerId            String
+  createdByUserId    String
+  importBatchId      String?
+  // Null: the main account.
+  accountId          String?
+  toAccountId        String?
+  type               TransactionType
+  category           String
+  amountCents        Int
+  frequency          RecurringFrequency
+  startDate          DateTime           @db.Date
+  endDate            DateTime?          @db.Date
+  note               String?
+  active             Boolean            @default(true)
+  lastGeneratedUntil DateTime?          @db.Date
+  version            Int                @default(1)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  foyer        Foyer         @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation(fields: [createdByUserId], references: [id])
+  importBatch  ImportBatch?  @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  account      Account?      @relation("RecurringRuleAccount", fields: [accountId], references: [id], onDelete: NoAction)
+  toAccount    Account?      @relation("RecurringRuleToAccount", fields: [toAccountId], references: [id], onDelete: NoAction)
+  transactions Transaction[]
+
+  @@index([foyerId])
+  @@map("recurring_rules")
+}
+
+model ImportBatch {
+  id              String    @id @default(uuid())
+  foyerId         String
+  createdByUserId String
+  fileName        String
+  totalRows       Int
+  importedCount   Int
+  duplicateCount  Int
+  problemCount    Int
+  undoneAt        DateTime?
+  createdAt       DateTime  @default(now())
+
+  foyer          Foyer           @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+  createdBy      User            @relation(fields: [createdByUserId], references: [id])
+  transactions   Transaction[]
+  recurringRules RecurringRule[]
+
+  @@index([foyerId])
+  @@map("import_batches")
+}
+
+model SavingsGoal {
+  id                String    @id @default(uuid())
+  foyerId           String
+  createdByUserId   String
+  name              String
+  targetAmountCents Int?
+  targetDate        DateTime? @db.Date
+  version           Int       @default(1)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  foyer           Foyer       @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+  createdBy       User        @relation(fields: [createdByUserId], references: [id])
+  entries         GoalEntry[]
+  defaultForFoyer Foyer?      @relation("FoyerDefaultSavingsGoal")
+
+  @@index([foyerId])
+  @@map("savings_goals")
+}
+
+enum GoalEntryType {
+  contribution
+  withdrawal
+}
+
+model GoalEntry {
+  id                  String        @id @default(uuid())
+  goalId              String
+  foyerId             String
+  type                GoalEntryType
+  amountCents         Int
+  date                DateTime      @db.Date
+  note                String?
+  recordedByUserId    String
+  sourceTransactionId String?       @unique
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  goal              SavingsGoal  @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  foyer             Foyer        @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+  recordedBy        User         @relation(fields: [recordedByUserId], references: [id])
+  sourceTransaction Transaction? @relation(fields: [sourceTransactionId], references: [id], onDelete: Cascade)
+
+  @@index([foyerId, date])
+  @@index([goalId])
+  @@map("goal_entries")
+}
+
+// One row per change: it holds from startMonth until the next one of the same category.
+model CategoryBudget {
+  foyerId     String
+  category    String
+  startMonth  DateTime @db.Date
+  // Null: no budget from that month on.
+  amountCents Int?
+  // Whether what a month leaves is added to the next one.
+  carryOver   Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  foyer Foyer @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+
+  @@id([foyerId, category, startMonth])
+  @@map("category_budgets")
+}
+
+// A device that a member wants notifications on: an address and keys given by its browser.
+model PushSubscription {
+  endpoint  String   @id
+  userId    String
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+// One row per email already sent, so that a restart never sends it twice.
+model SentNotification {
+  userId String
+  key    String
+  sentAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+  @@map("sent_notifications")
+}
+
+enum ActivityAction {
+  created
+  updated
+  deleted
+  invited
+  joined
+  removed
+  left
+  imported
+  import_undone
+}
+
+enum ActivitySubject {
+  transaction
+  recurring_rule
+  savings_goal
+  budget
+  member
+  import
+  foyer
+  receipt
+  category
+  account
+}
+
+// Immutable (014-activity-log). actorName and details are copies: they must still identify
+// who did what once the member or the element is gone, so neither is a relation.
+model ActivityEntry {
+  id        String          @id @default(uuid())
+  foyerId   String
+  actorName String
+  action    ActivityAction
+  subject   ActivitySubject
+  details   Json
+  createdAt DateTime        @default(now())
+
+  foyer Foyer @relation(fields: [foyerId], references: [id], onDelete: Cascade)
+
+  @@index([foyerId, createdAt])
+  @@map("activity_entries")
+}
+
+enum SignalementSeverity {
+  financier
+  erreur
+  performance
+}
+
+// Internal production-observability record (017-production-observability). foyerId is
+// deliberately a plain column, not a @relation to Foyer: every other Foyer FK in this
+// schema cascades on delete, which would destroy this audit trail exactly when a foyer
+// disappears (data-model.md "Relationships"). No app route ever reads this table
+// (research.md Decision 6) — it is queried directly by whoever operates the database.
+model Signalement {
+  id              String              @id @default(uuid())
+  severity        SignalementSeverity
+  fingerprint     String              @unique
+  operation       String
+  detail          String
+  foyerId         String?
+  recordReference String?
+  occurrenceCount Int                 @default(1)
+  firstSeenAt     DateTime            @default(now())
+  lastSeenAt      DateTime            @default(now())
+  // When the last email about it left (031-failure-alerts).
+  notifiedAt      DateTime?
+
+  @@map("signalements")
+}

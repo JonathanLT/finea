@@ -1,0 +1,92 @@
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, expect, it, vi } from "vitest";
+import ProjectionsPage from "../../src/pages/ProjectionsPage.js";
+import { dashboardApi, type MonthlyOverview } from "../../src/services/dashboardApi.js";
+
+vi.mock("../../src/components/AppLayout.js", () => ({
+  useFoyer: () => ({ foyer: { id: "foyer-1", name: "Dupont" }, me: { id: "u1" }, members: [] })
+}));
+
+const overview = (given: Partial<MonthlyOverview>): MonthlyOverview => ({
+  month: "2026-12",
+  isPastMonth: false,
+  currentBalanceCents: 100000,
+  recordedIncomeCents: 0,
+  recordedExpenseCents: 0,
+  endOfMonthBalanceCents: 100000,
+  endOfMonthBalanceIsProjected: true,
+  upcomingOccurrences: [],
+  everydaySpending: [],
+  ...given
+});
+async function open(...range: MonthlyOverview[]) {
+  vi.spyOn(dashboardApi, "getRange").mockResolvedValue(range);
+  render(
+    <MemoryRouter>
+      <ProjectionsPage />
+    </MemoryRouter>
+  );
+  const heading = await screen.findByRole("heading", { name: "Comment ce solde est calculé" });
+  return within(heading.closest("section")!);
+}
+/** 1 234,56 € → 123456 */
+const cents = (text: string | null) =>
+  Number(
+    text!
+      .replace(/[^\d,−-]/g, "")
+      .replace("−", "-")
+      .replace(",", "")
+  );
+
+afterEach(() => vi.restoreAllMocks());
+
+it("shows lines that add up to the balance, and where each estimate comes from", async () => {
+  const card = await open(
+    overview({
+      endOfMonthBalanceCents: 100000 - 90000 - 4210,
+      everydaySpending: [
+        {
+          category: "alimentation",
+          source: "history",
+          referenceCents: 60000,
+          estimatedCents: 4210
+        },
+        { category: "loisirs", source: "budget", referenceCents: 5000, estimatedCents: 0 }
+      ]
+    })
+  );
+  const [current, planned, everyday, total] = card
+    .getAllByRole("definition")
+    .map((dd) => cents(dd.textContent));
+  expect([current, planned, everyday, total]).toEqual([100000, -90000, -4210, 5790]);
+  expect(card.getByText(/Sans les dépenses courantes/)).toHaveTextContent("100,00");
+  expect(card.getByText(/d'après vos derniers mois/)).toHaveTextContent("600,00");
+  expect(card.getByText(/votre budget/)).toHaveTextContent("50,00");
+});
+
+it("says that only planned movements count when nothing can be estimated", async () => {
+  const card = await open(overview({}));
+  expect(card.getByText("Seuls les mouvements déjà prévus sont comptés.")).toBeInTheDocument();
+  expect(card.getByRole("link", { name: "Ajuster mes budgets" })).toHaveAttribute(
+    "href",
+    "/foyers/foyer-1/budgets"
+  );
+  expect(screen.getByText(/votre solde ne bouge pas/)).toBeInTheDocument();
+});
+
+it("does not reassure while this month ends below zero", async () => {
+  const food = { category: "alimentation", source: "budget", referenceCents: 1, estimatedCents: 1 };
+  const everydaySpending = [food] as MonthlyOverview["everydaySpending"];
+  await open(
+    overview({ currentBalanceCents: -50000, endOfMonthBalanceCents: -60000, everydaySpending }),
+    overview({
+      month: "2027-01",
+      currentBalanceCents: -50000,
+      endOfMonthBalanceCents: 10000,
+      everydaySpending
+    })
+  );
+  expect(screen.queryByText(/bonne trajectoire/)).not.toBeInTheDocument();
+  expect(screen.getByText(/ce mois-ci devrait finir en négatif/)).toBeInTheDocument();
+});
