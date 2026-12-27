@@ -211,30 +211,32 @@ docker compose up -d
 
 ### With Komodo
 
-[Komodo](https://komo.do) runs the same `docker-compose.yml`, in place of the commands on the server above. Its
-agent, Periphery, only sees `/etc/komodo` when it runs in Docker, so the code goes there. On the server, once:
+[Komodo](https://komo.do) clones this repository and runs the same `docker-compose.yml`, in place of the `rsync` and
+the commands on the server above. On the server, once, a folder for the backups, outside the clone:
 
 ```bash
-sudo mkdir -p /etc/komodo/stacks/finea/sauvegardes && sudo chown 1000 /etc/komodo/stacks/finea/sauvegardes
+sudo mkdir -p /srv/finea/sauvegardes && sudo chown 1000 /srv/finea/sauvegardes
 ```
 
-Send the code with the `rsync` above, to `<server>:/etc/komodo/stacks/finea/`, adding `--rsync-path='sudo rsync'`
-if you do not connect as root (it needs a `sudo` that asks for no password). Then create a Stack:
+Then create a Stack from a Git repository:
 
 | Setting | Value |
 | --- | --- |
 | Name | `finea`: it is also the Compose project. If Finéa already runs there, keep the name that `docker compose ls` gives, otherwise it starts on an empty database |
-| `files_on_host` | on |
-| `run_directory` | `/etc/komodo/stacks/finea` |
-| `file_paths` | `docker-compose.yml` |
+| `repo` | `JonathanLT/finea`, or your fork. Komodo clones over HTTPS, not SSH |
+| `branch` | `main` |
+| `run_directory` | empty |
+| `file_paths` | `docker-compose.yml`: when empty, Komodo looks for `compose.yaml` and fails |
 | `run_build` | on, otherwise an update starts the old image again |
-| `environment` | the content of `.env.example`, filled in |
+| `environment` | the content of `.env.example`, filled in, with `BACKUP_PATH=/srv/finea/sauvegardes` |
 
 - Komodo writes `.env` from `environment`: a change made in the file is lost. Put the passwords in secret
   variables of Komodo, and write `[[NAME]]` in their place.
-- To update: `rsync`, then **Deploy**.
-- The folder and the file to back up are `/etc/komodo/stacks/finea/sauvegardes` and `/etc/komodo/stacks/finea/.env`.
-- To restore, run the commands above in `/etc/komodo/stacks/finea`; add `-p <name>` if the Stack is not named `finea`.
+- To update: `git push`, then **Deploy**.
+- The folder and the file to back up are `/srv/finea/sauvegardes` and the `.env` that Komodo writes, by default
+  `/etc/komodo/stacks/finea/.env`.
+- To restore, run the commands above in `/etc/komodo/stacks/finea`, reading the copy from `/srv/finea/sauvegardes`;
+  add `-p <name>` if the Stack is not named `finea`.
 - HTTPS and the rest of this section do not change.
 
 ### Without Docker
