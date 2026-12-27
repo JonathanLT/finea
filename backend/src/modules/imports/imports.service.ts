@@ -1,6 +1,7 @@
 import { prisma } from "../../lib/prisma.js";
 import { HttpError } from "../../lib/httpError.js";
 import type { Language } from "../../lib/i18n.js";
+import { today } from "../../lib/today.js";
 import { MAX_CSV_BYTES } from "./imports.validation.js";
 import { parseImportCsv } from "./csv-parser.js";
 import { detectDuplicates, detectKnownTransactions } from "./duplicate-detection.js";
@@ -11,7 +12,7 @@ import { parseStatement } from "./statement-parser.js";
 import { logActivity } from "../activity/activity.service.js";
 import { foyerAccounts, type AccountId } from "../accounts/accounts.service.js";
 import { foyerCategories } from "../categories/categories.service.js";
-import { occurrenceAt } from "../recurring-rules/occurrence-dates.js";
+import { collectDueOccurrences, occurrenceAt } from "../recurring-rules/occurrence-dates.js";
 import { newRecurringGroups } from "../recurring-rules/suggestions.service.js";
 import { link } from "../savings-goals/savings-link.service.js";
 import type { ImportBatch } from "@prisma/client";
@@ -299,6 +300,13 @@ export async function confirmImport(
 
   for (const group of acceptedGroups) {
     const startDate = new Date(group.startDate);
+    // The due date of the last row, which a bank may have booked a few days off.
+    const lastDue = occurrenceAt(startDate, group.frequency, group.rowNumbers.length - 1);
+    // A member keeps their file up to date themselves: the balance must stay the file's. A later
+    // bank statement finds what the rule recorded, so there the rule catches up.
+    const alreadyDue = confirmedIds
+      ? []
+      : collectDueOccurrences(startDate, group.frequency, today(), lastDue, null);
     const rule = await prisma.recurringRule.create({
       data: {
         foyerId,
@@ -311,8 +319,7 @@ export async function confirmImport(
         note: group.note,
         frequency: group.frequency,
         startDate,
-        // The due date of the last row, which a bank may have booked a few days off.
-        lastGeneratedUntil: occurrenceAt(startDate, group.frequency, group.rowNumbers.length - 1)
+        lastGeneratedUntil: alreadyDue.at(-1) ?? lastDue
       }
     });
     for (const rowNumber of group.rowNumbers) {

@@ -93,7 +93,7 @@ submitted CSV text; `confirm` additionally persists the result.
    its 1-based position in the file (FR-005) — never guessed, never silently dropped.
 3. **Duplicate check** (`duplicate-detection.ts`, research.md #6): among the rows that
    parsed successfully, any whose `(type, amountCents, date, note)` matches an existing
-   foyer transaction or an earlier row in the same file becomes a **duplicate** row,
+   foyer transaction, each answering for one row only, becomes a **duplicate** row,
    excluded from creation (FR-013).
 4. **Recurring-pattern detection** (`recurring-detection.ts`, research.md #4): among the
    remaining rows, group by `(type, category, amountCents)` and test each group's dates

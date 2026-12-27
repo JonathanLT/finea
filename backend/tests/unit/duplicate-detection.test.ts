@@ -57,9 +57,9 @@ describe("detectDuplicates (FR-013)", () => {
     expect(duplicates).toEqual([]);
   });
 
-  it("flags only the second of two identical rows within the same file", async () => {
+  it("keeps identical rows of the same file: each one is a purchase of its own", async () => {
     const foyer = await prisma.foyer.create({ data: { name: "Dupont" } });
     const duplicates = await detectDuplicates(foyer.id, [row(1), row(2)], "fr");
-    expect(duplicates).toEqual([{ rowNumber: 2, reason: expect.any(String) }]);
+    expect(duplicates).toEqual([]);
   });
 });

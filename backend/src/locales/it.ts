@@ -156,8 +156,6 @@ const messages: Record<keyof typeof en, string> = {
   "La date « {text} » est illisible. Écrivez-la comme ceci : 31/12/2026.":
     "La data «{text}» è illeggibile. Scrivila così: 31/12/2026.",
   "Une transaction identique existe déjà.": "Esiste già un movimento identico.",
-  "Une ligne identique figure déjà plus haut dans ce fichier.":
-    "Una riga identica compare già più in alto in questo file.",
   "Rien ne distingue les dépenses des revenus dans ce fichier : tous ses montants sont positifs. Mettez un signe moins devant les dépenses, ou ajoutez une colonne Type (Dépense ou Revenu).":
     "Nulla distingue le spese dalle entrate in questo file: tutti gli importi sono positivi. Metti un segno meno davanti alle spese o aggiungi una colonna Tipo (Spesa o Entrata).",
   "Montant en {other}, alors que votre foyer compte en {currency}.":

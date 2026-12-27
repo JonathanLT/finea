@@ -50,3 +50,64 @@ it("suggests what the members keep recording by hand, until a rule does it", asy
   await signInWithGoogle(stranger, "b@example.com");
   await stranger.get(`${url}/recurring-rules/suggestions`).expect(403);
 });
+
+it("suggests a salary that varies once, whatever its rule's amount", async () => {
+  const agent = request.agent(app);
+  await signInWithGoogle(agent, "a@example.com");
+  const url = `/api/foyers/${(await createFoyerAs(agent, "Dupont")).id}`;
+  const csv = [
+    "date,amountCents,type,category,note",
+    "2026-10-01,242433,income,salaire,Salaire A",
+    "2026-11-01,259732,income,salaire,Salaire A",
+    "2026-12-01,249214,income,salaire,Salaire A"
+  ].join("\n");
+  const file = { fileName: "a.csv", csv };
+  const { body: preview } = await agent.post(`${url}/imports/preview`).send(file).expect(200);
+  expect(preview.recurringGroups).toMatchObject([{ note: "Salaire A", amountCents: 249214 }]);
+  // Declined, it stays available among the suggestions.
+  await agent
+    .post(`${url}/imports/confirm`)
+    .send({ ...file, declinedRecurringGroupKeys: [preview.recurringGroups[0].key] })
+    .expect(201);
+  const suggestions = async () =>
+    (await agent.get(`${url}/recurring-rules/suggestions`).expect(200)).body;
+  const [salary, ...others] = await suggestions();
+  expect(salary).toMatchObject({
+    category: "salaire",
+    amountCents: 249214,
+    startDate: "2027-01-01"
+  });
+  expect(others).toEqual([]);
+
+  const accepted = { ...salary, amountCents: 250000 };
+  const { body } = await agent.post(`${url}/recurring-rules`).send(accepted).expect(201);
+  expect(await suggestions()).toEqual([]);
+  await agent.delete(`${url}/recurring-rules/${body.id}?version=${body.version}`).expect(204);
+  expect(await suggestions()).toEqual([]);
+});
+
+it("keeps suggesting the other transfers of the same amount", async () => {
+  const agent = request.agent(app);
+  await signInWithGoogle(agent, "a@example.com");
+  const url = `/api/foyers/${(await createFoyerAs(agent, "Dupont")).id}`;
+  for (const note of ["Virement A", "Virement B"]) {
+    for (const date of ["2026-10-01", "2026-11-05", "2026-12-07"]) {
+      await agent
+        .post(`${url}/transactions`)
+        .send({ type: "expense", category: "autre", amountCents: 5000, date, note })
+        .expect(201);
+    }
+  }
+  const suggestions = async () =>
+    (await agent.get(`${url}/recurring-rules/suggestions`).expect(200)).body;
+  const [first, second, ...others] = await suggestions();
+  expect(others).toEqual([]);
+  await agent.post(`${url}/recurring-rules`).send(first).expect(201);
+  expect(await suggestions()).toEqual([second]);
+  // Accepted under another name, it is not suggested again.
+  await agent
+    .post(`${url}/recurring-rules`)
+    .send({ ...second, note: "Livret" })
+    .expect(201);
+  expect(await suggestions()).toEqual([]);
+});

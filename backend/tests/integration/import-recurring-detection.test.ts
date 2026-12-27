@@ -37,7 +37,10 @@ describe("User Story 4: recognize recurring spending and set it up automatically
       })
     );
 
-    await agent.post(`/api/foyers/${foyer.id}/imports/confirm`).send({ fileName: "a.csv", csv }).expect(201);
+    await agent
+      .post(`/api/foyers/${foyer.id}/imports/confirm`)
+      .send({ fileName: "a.csv", csv })
+      .expect(201);
 
     const rules = await agent.get(`/api/foyers/${foyer.id}/recurring-rules`).expect(200);
     expect(rules.body).toHaveLength(1);
@@ -45,12 +48,10 @@ describe("User Story 4: recognize recurring spending and set it up automatically
       expect.objectContaining({ frequency: "monthly", amountCents: 80000, category: "logement" })
     );
 
-    // Reading the list also runs the existing catch-up generation (transactions.service.ts),
-    // so later occurrences up to today are picked up automatically alongside the 3 imported
-    // ones — exactly what research.md #5 intends: the import is indistinguishable from a
-    // manually-created RecurringRule.
+    // Today is December 25, but the balance stays the file's: the rule starts after today.
+    expect(rules.body[0].nextOccurrenceDate).toBe("2027-01-05");
     const transactions = await agent.get(`/api/foyers/${foyer.id}/transactions`).expect(200);
-    expect(transactions.body.length).toBeGreaterThanOrEqual(3);
+    expect(transactions.body).toHaveLength(3);
     for (const t of transactions.body) {
       expect(t.recurringRuleId).toBe(rules.body[0].id);
     }

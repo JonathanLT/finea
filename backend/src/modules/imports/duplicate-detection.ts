@@ -12,9 +12,9 @@ function dedupeKey(type: string, amountCents: number, date: Date, note: string |
 }
 
 /**
- * Flags a row as a duplicate when it exactly matches (type, amountCents, date, note) of
- * either an existing transaction in the foyer or an earlier row in the same file
- * (research.md #6, FR-013 — category is deliberately excluded).
+ * Flags a row as a duplicate when it exactly matches (type, amountCents, date, note) of an
+ * existing transaction in the foyer (research.md #6, FR-013 — category is deliberately excluded).
+ * A transaction answers for one row only: two identical purchases on the same day both count.
  */
 export async function detectDuplicates(
   foyerId: string,
@@ -28,26 +28,22 @@ export async function detectDuplicates(
     where: { foyerId, date: { gte: dates[0], lte: dates.at(-1) } },
     select: { type: true, amountCents: true, date: true, note: true }
   });
-  const existingKeys = new Set(
-    existing.map((t) => dedupeKey(t.type, t.amountCents, t.date, t.note))
-  );
+  const unmatched = new Map<string, number>();
+  for (const t of existing) {
+    const key = dedupeKey(t.type, t.amountCents, t.date, t.note);
+    unmatched.set(key, (unmatched.get(key) ?? 0) + 1);
+  }
 
-  const seenInFile = new Set<string>();
   const duplicates: ProblemRow[] = [];
   for (const row of rows) {
     const key = dedupeKey(row.type, row.amountCents, row.date, row.note);
-    if (existingKeys.has(key)) {
+    const count = unmatched.get(key) ?? 0;
+    if (count > 0) {
+      unmatched.set(key, count - 1);
       duplicates.push({
         rowNumber: row.rowNumber,
         reason: translate(language, "Une transaction identique existe déjà.")
       });
-    } else if (seenInFile.has(key)) {
-      duplicates.push({
-        rowNumber: row.rowNumber,
-        reason: translate(language, "Une ligne identique figure déjà plus haut dans ce fichier.")
-      });
-    } else {
-      seenInFile.add(key);
     }
   }
   return duplicates;

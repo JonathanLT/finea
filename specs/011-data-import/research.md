@@ -96,6 +96,17 @@ in the import module would risk the two silently disagreeing on an edge case.
 where weekends move them, a step may be off by four days, or one for a weekly series. In both, only
 the last run of rows counts, and only if the file does not go on without it.
 
+**Update 2026-12-28**: salaries vary from month to month, so those that no fixed amount explains
+are grouped by label. Not in the preview of a statement, whose categories are still being chosen:
+the recurring transactions page suggests them once imported.
+
+**Update 2026-12-29**: exact dates found 2 of the 33 fixed charges and salaries of a real household
+file. A prepared file is now read by label first: once in each calendar month, whatever the day
+(weekends, or a month without dates that all fall on the 1st), within 10 % of the usual
+amount (25 % took a hairdresser for a fixed charge). Then by label and amount, for a label with several commitments, unless it goes on at
+another amount. The category and amount on exact dates only come last. This finds 26 of the 33; the
+others skip months or vary too much. The suggestions page follows the same rule.
+
 ## 5. A detected pattern becomes a real `RecurringRule`
 
 **Decision**: When a group is accepted (not declined, FR-011), `imports.service.ts` creates
@@ -106,6 +117,10 @@ set to that rule — the exact shape `generateDueTransactions` (recurring-rules/
 generation.service.ts) would have produced had the rule existed all along. No import-only
 generation logic is written; the existing, unchanged `generateDueTransactionsForFoyer` job
 picks up the next occurrence after `lastGeneratedUntil` on its own.
+
+**Update 2026-12-29**: for a file that a member prepared, `lastGeneratedUntil` is the last due date up
+to today, so that the balance stays the file's. A bank statement still lets the rule catch up: the
+next one recognizes what the rule recorded (024).
 
 **Rationale**: Constitution II and SC-004 require imported data to be indistinguishable
 from data the system would have produced itself. Making the import module responsible for
@@ -123,11 +138,12 @@ next occurrence" — the generation engine — never two competing implementatio
 
 **Decision**: Per FR-013 (resolved by clarification), a row is a likely duplicate if its
 `(type, amountCents, date, note)` tuple — deliberately excluding `category`, matching the
-clarified FR-013 wording exactly — matches either an existing `Transaction` already in the
-foyer or another row already queued earlier in the same file. The service fetches the
+clarified FR-013 wording exactly — matches an existing `Transaction` already in the foyer
+that no earlier row of the file matched (amended 2026-12-28: identical rows within a file
+are separate purchases, as in 024). The service fetches the
 foyer's existing transactions once, scoped to the date range the file spans
-(`date BETWEEN minDate AND maxDate`), builds an in-memory `Set` of that tuple, and checks
-both the stored set and a running in-file set while walking the parsed rows in order.
+(`date BETWEEN minDate AND maxDate`), counts them in memory by that tuple, and uses up
+one of them per matching row while walking the parsed rows in order.
 
 **Rationale**: One bounded query plus an in-memory pass over at most ~a few thousand rows
 (FR-010's 10 MB ceiling) is simple and fast enough to run inside a single preview/confirm

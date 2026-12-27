@@ -155,8 +155,6 @@ const messages = {
   "La date « {text} » est illisible. Écrivez-la comme ceci : 31/12/2026.":
     "The date “{text}” cannot be read. Write it like this: 31/12/2026.",
   "Une transaction identique existe déjà.": "An identical transaction already exists.",
-  "Une ligne identique figure déjà plus haut dans ce fichier.":
-    "An identical line already appears earlier in this file.",
   "Rien ne distingue les dépenses des revenus dans ce fichier : tous ses montants sont positifs. Mettez un signe moins devant les dépenses, ou ajoutez une colonne Type (Dépense ou Revenu).":
     "Nothing tells expenses from income in this file: all its amounts are positive. Put a minus sign before the expenses, or add a Type column (Expense or Income).",
   "Montant en {other}, alors que votre foyer compte en {currency}.":

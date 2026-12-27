@@ -86,9 +86,9 @@ that cancelling the preview leaves the foyer unchanged.
    is built, **Then** that row is listed as a problem (identified by its position in the
    file) and is excluded from what would be imported, rather than guessed at.
 3. **Given** a row that matches the date, amount, type, and note of a transaction already
-   in the foyer (or already queued earlier in the same file), **When** the preview is
-   built, **Then** that row is excluded and listed as a likely duplicate, distinct from
-   rows that could not be read at all.
+   in the foyer, **When** the preview is built, **Then** that row is excluded and listed as
+   a likely duplicate, distinct from rows that could not be read at all. Identical rows
+   within the file are all kept.
 4. **Given** an open preview, **When** the admin cancels instead of confirming, **Then**
    no transaction is created and the foyer is left exactly as it was.
 
@@ -235,15 +235,22 @@ automatically if it didn't already exist) rather than plain transactions.
   that share the same type, category, and amount and repeat at a consistent weekly,
   monthly, or yearly interval, and MUST offer to create a single Recurring Rule for each
   such group as part of the same import, with the admin able to decline the suggestion and
-  keep the group as plain individual transactions instead.
+  keep the group as plain individual transactions instead. In a
+  file that a member prepared, a label that comes back once in each calendar month, whatever the
+  day, MUST be offered too when its amount stays within 10 % of the usual one (a salary: at
+  any amount); the rule takes the median of the last three. The rules that such a file creates
+  MUST NOT add transactions up to the day of the import: the balance stays the file's (amended
+  2026-12-29).
 - **FR-012**: System MUST let the imported file identify, per row, which savings goal (by
   name) a contribution or withdrawal belongs to; when the named goal does not already exist
   in the foyer, the system MUST create it; matched rows MUST become goal entries linked to
   the transaction they came from, exactly as a manually recorded goal movement would.
 - **FR-013**: On a row that matches the date, amount, type, and note of a transaction
-  already in the foyer, or of another row earlier in the same file, the system MUST
-  automatically exclude it from creation and report it in the preview as a likely
-  duplicate, distinct from rows that could not be understood at all (FR-005).
+  already in the foyer, the system MUST automatically exclude it from creation and report
+  it in the preview as a likely duplicate, distinct from rows that could not be understood
+  at all (FR-005). Each transaction answers for one row only, and identical rows within the
+  file MUST all be imported: otherwise the balance would differ from the file's
+  (amended 2026-12-28).
 - **FR-014**: Only a foyer's admins MUST be able to start or undo an import for that
   foyer; every transaction, recurring rule, and goal entry an import creates MUST be
   attributed to the admin who ran it, the same way manually-entered records are

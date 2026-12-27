@@ -42,7 +42,7 @@ describe("User Story 2: duplicate detection", () => {
     expect(list.body).toHaveLength(2);
   });
 
-  it("excludes a row matching an earlier row in the same file", async () => {
+  it("imports identical rows of the same file, then adds only what is missing", async () => {
     const agent = request.agent(app);
     await signInWithGoogle(agent, "a@example.com");
     const foyer = await createFoyerAs(agent, "Dupont");
@@ -53,11 +53,18 @@ describe("User Story 2: duplicate detection", () => {
       "2026-11-05,1200,expense,transport,Métro"
     ].join("\n");
 
-    const preview = await agent
-      .post(`/api/foyers/${foyer.id}/imports/preview`)
-      .send({ fileName: "a.csv", csv })
-      .expect(200);
-    expect(preview.body.importCount).toBe(1);
-    expect(preview.body.duplicates).toEqual([{ rowNumber: 2, reason: expect.any(String) }]);
+    const importFile = async (text: string) => {
+      const { body } = await agent
+        .post(`/api/foyers/${foyer.id}/imports/confirm`)
+        .send({ fileName: "a.csv", csv: text })
+        .expect(201);
+      const dashboard = await agent.get(`/api/foyers/${foyer.id}/dashboard`).expect(200);
+      return [body.importedCount, body.duplicateCount, dashboard.body.currentBalanceCents];
+    };
+    expect(await importFile(csv)).toEqual([2, 0, -2400]);
+    expect(await importFile(csv)).toEqual([0, 2, -2400]);
+    expect(await importFile(`${csv}\n2026-11-05,1200,expense,transport,Métro`)).toEqual([
+      1, 2, -3600
+    ]);
   });
 });
