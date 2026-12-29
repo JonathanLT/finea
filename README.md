@@ -145,6 +145,9 @@ mkdir -p sauvegardes && sudo chown 1000 sauvegardes # the app does not run as ro
 docker compose up -d --build                        # the same command installs an update
 ```
 
+The bottom of the menu shows the commit that was built, in white on the pale wave. A copy sent with `rsync` as
+above has no Git history, so it shows none; a clone does.
+
 The app then answers on `127.0.0.1:3010` (`APP_PORT`), for this server only. HTTPS comes from:
 
 - **the web server already there**, when the server has another site. For nginx, in a new file of

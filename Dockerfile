@@ -4,6 +4,8 @@ WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend ./
+# The commit that the menu shows. The brackets make it optional: a copy of the code may come without .git.
+COPY .gi[t]/logs/HEAD /app/.git/logs/
 RUN npm run build
 
 FROM node:22-alpine3.25 AS backend

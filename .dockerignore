@@ -9,6 +9,8 @@
 **/.claude-flow
 **/.swarm
 .git
+# Only to know which commit is being built
+!.git/logs/HEAD
 .claude
 .specify
 specs

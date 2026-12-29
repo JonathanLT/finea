@@ -41,6 +41,8 @@ interface Props {
 }
 
 export default function Sidebar({ foyer, members }: Props) {
+  const commit: string | undefined = import.meta.env.VITE_COMMIT;
+
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-night-blue text-white [&_a:focus-visible]:outline-champagne [&_a:focus-visible]:-outline-offset-2">
       <div className="px-2xl pb-xl pt-2xl">
@@ -83,7 +85,13 @@ export default function Sidebar({ foyer, members }: Props) {
           </div>
         </>
       )}
-      <Wave className="mt-auto h-24 w-full shrink-0" />
+      <div className="relative mt-auto shrink-0">
+        <Wave className="h-24 w-full" />
+        {/* White on the pale wave on purpose: half hidden (specs/042-deployed-commit). */}
+        {commit && (
+          <p className="absolute bottom-md left-md text-xs text-white">{commit.slice(0, 7)}</p>
+        )}
+      </div>
     </div>
   );
 }
