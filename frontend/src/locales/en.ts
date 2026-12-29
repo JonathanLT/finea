@@ -745,6 +745,28 @@ const messages = {
     "Finéa's notifications are blocked in this browser's settings. Allow them, then reload the page.",
   "Ce navigateur n'a pas pu activer les notifications.":
     "This browser could not turn notifications on.",
-  Notifications: "Notifications"
+  Notifications: "Notifications",
+  Sélectionner: "Select",
+  "Sélectionner {name}": "Select {name}",
+  "Tout sélectionner": "Select all",
+  "Sélection : {count}": "Selected: {count}",
+  "Sélectionnez au moins une transaction.": "Select at least one transaction.",
+  Actions: "Actions",
+  "Actions sur la sélection": "Actions on the selection",
+  Terminer: "Done",
+  "{count} transaction traitée|{count} transactions traitées":
+    "{count} transaction processed|{count} transactions processed",
+  "{count} transaction n'a pas été traitée : {reason}|{count} transactions n'ont pas été traitées : {reason}":
+    "{count} transaction was not processed: {reason}|{count} transactions were not processed: {reason}",
+  "Modifier la sélection": "Edit the selection",
+  "Seuls les champs remplis changent.": "Only the fields you fill in change.",
+  "Ne pas changer": "Do not change",
+  "Pour changer aussi la catégorie, ne sélectionnez que des dépenses ou que des revenus.":
+    "To change the category too, select only expenses or only income.",
+  "Dupliquer la sélection": "Duplicate the selection",
+  "Date des copies": "Date of the copies",
+  "Supprimer la sélection ?": "Delete the selection?",
+  "{count} transaction sera supprimée pour toujours.|{count} transactions seront supprimées pour toujours.":
+    "{count} transaction will be deleted forever.|{count} transactions will be deleted forever."
 };
 export default messages;

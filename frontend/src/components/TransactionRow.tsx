@@ -24,6 +24,8 @@ interface Props {
   onDelete: (transactionId: string, version: number) => Promise<unknown>;
   onToggleVerified: (transactionId: string, verified: boolean, version: number) => void;
   onReceiptChange: (message: string) => Promise<unknown>;
+  /** Only while selecting: a checkbox then takes the place of the menu. */
+  selection?: { checked: boolean; onChange: (checked: boolean) => void };
 }
 
 export default function TransactionRow({
@@ -31,7 +33,8 @@ export default function TransactionRow({
   onEdit,
   onDelete,
   onToggleVerified,
-  onReceiptChange
+  onReceiptChange,
+  selection
 }: Props) {
   const { members } = useFoyer();
   const [editing, setEditing] = useState(false);
@@ -61,7 +64,20 @@ export default function TransactionRow({
   );
 
   return (
-    <li className="row flex items-center gap-md py-md pl-lg pr-xs sm:pr-lg">
+    <li
+      className={`row flex items-center gap-md py-md pl-lg sm:pr-lg ${selection ? "pr-lg" : "pr-xs"}`}
+    >
+      {selection && (
+        <label className="-mx-md flex min-h-11 min-w-11 shrink-0 items-center justify-center">
+          <input
+            type="checkbox"
+            aria-label={t("Sélectionner {name}", { name: title })}
+            checked={selection.checked}
+            onChange={(e) => selection.onChange(e.target.checked)}
+            className="h-5 w-5 accent-primary"
+          />
+        </label>
+      )}
       <CategoryIcon category={tx.category} />
       <div className="min-w-0 flex-1">
         <p className="name text-sm font-medium">{title}</p>
@@ -82,32 +98,34 @@ export default function TransactionRow({
       >
         {formatMovement(tx)}
       </span>
-      <Menu
-        label={t("Actions pour {name}", { name: title })}
-        trigger={<EllipsisVertical size={20} aria-hidden="true" className="text-link" />}
-      >
-        <button type="button" onClick={toggleVerified} className="menu-item">
-          <CircleCheck size={18} aria-hidden="true" />
-          {tx.verified ? t("Retirer la vérification") : t("Marquer comme vérifié")}
-        </button>
-        <button type="button" onClick={() => setEditing(true)} className="menu-item">
-          <Pencil size={18} aria-hidden="true" /> {t("Modifier")}
-        </button>
-        <button type="button" onClick={() => setCopying(true)} className="menu-item">
-          <Copy size={18} aria-hidden="true" /> {t("Dupliquer")}
-        </button>
-        <button type="button" onClick={() => setShowingReceipt(true)} className="menu-item">
-          <Paperclip size={18} aria-hidden="true" />
-          {tx.receipt ? t("Voir le justificatif") : t("Joindre un justificatif")}
-        </button>
-        <button
-          type="button"
-          onClick={() => setDeleting(true)}
-          className="menu-item text-expense-text"
+      {!selection && (
+        <Menu
+          label={t("Actions pour {name}", { name: title })}
+          trigger={<EllipsisVertical size={20} aria-hidden="true" className="text-link" />}
         >
-          <Trash2 size={18} aria-hidden="true" /> {t("Supprimer")}
-        </button>
-      </Menu>
+          <button type="button" onClick={toggleVerified} className="menu-item">
+            <CircleCheck size={18} aria-hidden="true" />
+            {tx.verified ? t("Retirer la vérification") : t("Marquer comme vérifié")}
+          </button>
+          <button type="button" onClick={() => setEditing(true)} className="menu-item">
+            <Pencil size={18} aria-hidden="true" /> {t("Modifier")}
+          </button>
+          <button type="button" onClick={() => setCopying(true)} className="menu-item">
+            <Copy size={18} aria-hidden="true" /> {t("Dupliquer")}
+          </button>
+          <button type="button" onClick={() => setShowingReceipt(true)} className="menu-item">
+            <Paperclip size={18} aria-hidden="true" />
+            {tx.receipt ? t("Voir le justificatif") : t("Joindre un justificatif")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleting(true)}
+            className="menu-item text-expense-text"
+          >
+            <Trash2 size={18} aria-hidden="true" /> {t("Supprimer")}
+          </button>
+        </Menu>
+      )}
       <ConfirmDialog
         open={deleting}
         title={t("Supprimer cette transaction ?")}

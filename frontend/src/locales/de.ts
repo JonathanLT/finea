@@ -756,6 +756,28 @@ const messages: Messages = {
     "Die Benachrichtigungen von Finéa sind in den Einstellungen dieses Browsers blockiert. Erlauben Sie sie und laden Sie die Seite neu.",
   "Ce navigateur n'a pas pu activer les notifications.":
     "Dieser Browser konnte die Benachrichtigungen nicht aktivieren.",
-  Notifications: "Benachrichtigungen"
+  Notifications: "Benachrichtigungen",
+  Sélectionner: "Auswählen",
+  "Sélectionner {name}": "{name} auswählen",
+  "Tout sélectionner": "Alle auswählen",
+  "Sélection : {count}": "Ausgewählt: {count}",
+  "Sélectionnez au moins une transaction.": "Wählen Sie mindestens eine Buchung aus.",
+  Actions: "Aktionen",
+  "Actions sur la sélection": "Aktionen für die Auswahl",
+  Terminer: "Fertig",
+  "{count} transaction traitée|{count} transactions traitées":
+    "{count} Buchung bearbeitet|{count} Buchungen bearbeitet",
+  "{count} transaction n'a pas été traitée : {reason}|{count} transactions n'ont pas été traitées : {reason}":
+    "{count} Buchung wurde nicht bearbeitet: {reason}|{count} Buchungen wurden nicht bearbeitet: {reason}",
+  "Modifier la sélection": "Auswahl bearbeiten",
+  "Seuls les champs remplis changent.": "Nur ausgefüllte Felder werden geändert.",
+  "Ne pas changer": "Nicht ändern",
+  "Pour changer aussi la catégorie, ne sélectionnez que des dépenses ou que des revenus.":
+    "Um auch die Kategorie zu ändern, wählen Sie nur Ausgaben oder nur Einnahmen aus.",
+  "Dupliquer la sélection": "Auswahl duplizieren",
+  "Date des copies": "Datum der Kopien",
+  "Supprimer la sélection ?": "Auswahl löschen?",
+  "{count} transaction sera supprimée pour toujours.|{count} transactions seront supprimées pour toujours.":
+    "{count} Buchung wird endgültig gelöscht.|{count} Buchungen werden endgültig gelöscht."
 };
 export default messages;

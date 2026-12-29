@@ -7,7 +7,7 @@ and `docs/DESIGN.md` for the design system.
 
 - **Household**: several members share one budget; admins invite them by email. Sign-in with Google.
 - **Transactions**: record, search, filter (by category, account or member), verify, attach a receipt
-  (photo or PDF).
+  (photo or PDF); verify, edit, duplicate or delete several at once.
 - **Accounts**: the main one, and any other to follow. A transfer between two of them is neither an
   expense nor an income; savings stay out of the household's balance.
 - **Recurring transactions**: salaries, rent and subscriptions are recorded on their own, or skipped

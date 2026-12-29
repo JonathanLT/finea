@@ -23,6 +23,7 @@ import MemberSelect from "../components/MemberSelect.js";
 import PageHeader from "../components/PageHeader.js";
 import PendingTransactions from "../components/PendingTransactions.js";
 import RecordDialog from "../components/RecordDialog.js";
+import SelectionBar from "../components/SelectionBar.js";
 import TransactionRow from "../components/TransactionRow.js";
 import { toast } from "../components/Toaster.js";
 import { t } from "../lib/i18n.js";
@@ -105,35 +106,30 @@ export default function TransactionsList({ only }: { only?: "income" | "expense"
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [totals, setTotals] = useState<TransactionTotals | null>(null);
+  /** Ids of the ticked rows; null while not selecting (043). */
+  const [selectedIds, setSelectedIds] = useState<Set<string> | null>(null);
+  // From the loaded rows: their version is the latest, and one that leaves the list is dropped.
+  const selected = items?.filter((tx) => selectedIds?.has(tx.id)) ?? [];
+
+  const filters = {
+    type,
+    category,
+    account,
+    member,
+    dateFrom,
+    dateTo,
+    verified,
+    q: debouncedQuery || undefined
+  };
 
   /** Fetches one extra row beyond `limit` to learn whether there's a next page, with no `total` count query. */
   function fetchPage(offset: number, limit = PAGE_SIZE) {
-    return transactionsApi.list(foyer.id, {
-      type,
-      category,
-      account,
-      member,
-      dateFrom,
-      dateTo,
-      verified,
-      q: debouncedQuery || undefined,
-      limit: limit + 1,
-      offset
-    });
+    return transactionsApi.list(foyer.id, { ...filters, limit: limit + 1, offset });
   }
 
   /** The exact count and totals matching the current filters, across the whole foyer history (FR-002). */
   function fetchTotals() {
-    return transactionsApi.count(foyer.id, {
-      type,
-      category,
-      account,
-      member,
-      dateFrom,
-      dateTo,
-      verified,
-      q: debouncedQuery || undefined
-    });
+    return transactionsApi.count(foyer.id, filters);
   }
 
   // Bumped whenever the list is fetched anew, so that a page requested before that is dropped.
@@ -151,6 +147,8 @@ export default function TransactionsList({ only }: { only?: "income" | "expense"
     setError(null);
     setItems(null);
     setTotals(null);
+    // Nothing out of sight can be changed.
+    setSelectedIds((current) => current && new Set());
     fetchPage(0)
       .then((page) => !stale && applyPage(page, PAGE_SIZE, false))
       .catch((err) => !stale && setError(errorMessage(err)));
@@ -173,6 +171,37 @@ export default function TransactionsList({ only }: { only?: "income" | "expense"
       .then((page) => requested === generation.current && applyPage(page, PAGE_SIZE, true))
       .catch((err) => setError(errorMessage(err)))
       .finally(() => setLoadingMore(false));
+  }
+
+  /** Everything that matches the filters, shown whole so that the member sees what is selected. */
+  async function selectAll() {
+    if (!items) return;
+    let all = items;
+    if (hasMore) {
+      const requested = ++generation.current;
+      setError(null);
+      // Also keeps the next page from being asked for meanwhile.
+      setLoadingMore(true);
+      try {
+        all = await transactionsApi.list(foyer.id, filters);
+      } catch (err) {
+        return setError(errorMessage(err));
+      } finally {
+        setLoadingMore(false);
+      }
+      if (requested !== generation.current) return;
+      applyPage(all, all.length, false);
+    }
+    setSelectedIds(new Set(all.map((tx) => tx.id)));
+  }
+
+  function select(id: string, checked: boolean) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }
 
   // Infinite scroll: auto-load the next page as soon as the "Charger plus" button scrolls into view.
@@ -352,6 +381,11 @@ export default function TransactionsList({ only }: { only?: "income" | "expense"
           />
           {t("À vérifier seulement")}
         </label>
+        {!selectedIds && items && items.length > 0 && (
+          <button type="button" onClick={() => setSelectedIds(new Set())} className="link min-h-11">
+            {t("Sélectionner")}
+          </button>
+        )}
         {hasFilters && (
           <button
             type="button"
@@ -375,6 +409,17 @@ export default function TransactionsList({ only }: { only?: "income" | "expense"
           </>
         )}
       </div>
+
+      {selectedIds && (
+        <SelectionBar
+          selected={selected}
+          allSelected={!hasMore && selected.length > 0 && selected.length === items?.length}
+          loading={!items || loadingMore}
+          onSelectAll={selectAll}
+          onSelect={(ids) => setSelectedIds(new Set(ids))}
+          onClose={() => setSelectedIds(null)}
+        />
+      )}
 
       {!items ? (
         !error && <p className="mt-lg text-slate-blue">{t("Chargement des transactions…")}</p>
@@ -413,6 +458,14 @@ export default function TransactionsList({ only }: { only?: "income" | "expense"
                         .catch((err) => setError(errorMessage(err)));
                     }}
                     onReceiptChange={refresh}
+                    selection={
+                      selectedIds
+                        ? {
+                            checked: selectedIds.has(tx.id),
+                            onChange: (checked) => select(tx.id, checked)
+                          }
+                        : undefined
+                    }
                   />
                 ))}
               </ul>

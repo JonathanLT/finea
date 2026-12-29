@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import TransactionsList from "../../src/pages/TransactionsList.js";
 import { transactionsApi, type Transaction } from "../../src/services/transactionsApi.js";
 import { ApiError } from "../../src/services/apiClient.js";
@@ -15,7 +15,9 @@ vi.mock("../../src/services/transactionsApi.js", async (importOriginal) => {
       list: vi.fn(),
       count: vi.fn(),
       record: vi.fn(),
-      setVerified: vi.fn()
+      setVerified: vi.fn(),
+      update: vi.fn(),
+      remove: vi.fn()
     }
   };
 });
@@ -53,6 +55,8 @@ afterEach(() => {
   vi.mocked(transactionsApi.count).mockReset();
   vi.mocked(transactionsApi.record).mockReset();
   vi.mocked(transactionsApi.setVerified).mockReset();
+  vi.mocked(transactionsApi.update).mockReset();
+  vi.mocked(transactionsApi.remove).mockReset();
 });
 
 it("displays the filtered count and updates it after the viewing member's own action, with no manual reload", async () => {
@@ -159,4 +163,147 @@ it("keeps to one member and one account when the address asks for them (033, 035
   const asked = expect.objectContaining({ member: "user-2", account: "principal" });
   expect(transactionsApi.list).toHaveBeenCalledWith("foyer-1", asked);
   expect(transactionsApi.count).toHaveBeenCalledWith("foyer-1", asked);
+});
+
+describe("actions on several transactions (043)", () => {
+  const rows = [
+    { ...transaction, id: "a", note: "Pain", version: 3 },
+    { ...transaction, id: "b", note: "Lait", verified: true },
+    { ...transaction, id: "c", note: "Café" }
+  ];
+
+  beforeEach(() => {
+    vi.mocked(transactionsApi.list).mockResolvedValue(rows);
+    vi.mocked(transactionsApi.count).mockResolvedValue({
+      count: 3,
+      incomeCents: 0,
+      expenseCents: 3000
+    });
+  });
+
+  async function startSelecting() {
+    render(
+      <MemoryRouter>
+        <TransactionsList />
+      </MemoryRouter>
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Sélectionner" }));
+  }
+  const tick = (name: string) => fireEvent.click(screen.getByRole("checkbox", { name }));
+  const bar = () => within(screen.getByRole("group", { name: "Actions sur la sélection" }));
+  const choose = (name: string) => fireEvent.click(bar().getByRole("button", { name }));
+
+  it("verifies only the selected ones that are not yet, and keeps selected what fails", async () => {
+    vi.mocked(transactionsApi.setVerified)
+      .mockResolvedValueOnce(rows[0])
+      .mockRejectedValueOnce(new ApiError(409, "Modifiée entre-temps"));
+    await startSelecting();
+    tick("Tout sélectionner");
+    expect(await screen.findByText(/Sélection\s: 3/)).toBeInTheDocument();
+    choose("Marquer comme vérifié");
+
+    expect(await screen.findByText(/1 transaction n'a pas été traitée/)).toHaveTextContent(
+      "Modifiée entre-temps"
+    );
+    expect(vi.mocked(transactionsApi.setVerified).mock.calls).toEqual([
+      ["foyer-1", "a", true, 3],
+      ["foyer-1", "c", true, 1]
+    ]);
+    expect(screen.getByRole("checkbox", { name: "Sélectionner Café" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Sélectionner Pain" })).not.toBeChecked();
+    // Refreshed even so.
+    await waitFor(() => expect(transactionsApi.list).toHaveBeenCalledTimes(2));
+  });
+
+  it("changes only the fields filled in, and only the selected transactions", async () => {
+    vi.mocked(transactionsApi.update).mockResolvedValue(rows[0]);
+    await startSelecting();
+    tick("Sélectionner Pain");
+    tick("Sélectionner Lait");
+    choose("Modifier");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("Catégorie"), { target: { value: "alimentation" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+
+    await waitFor(() =>
+      expect(vi.mocked(transactionsApi.update).mock.calls).toEqual([
+        ["foyer-1", "a", { category: "alimentation" }, 3],
+        ["foyer-1", "b", { category: "alimentation" }, 1]
+      ])
+    );
+  });
+
+  it("does not offer a category for expenses and incomes together", async () => {
+    vi.mocked(transactionsApi.list).mockResolvedValue([
+      rows[0],
+      { ...rows[1], type: "income", category: "salaire" }
+    ]);
+    await startSelecting();
+    tick("Tout sélectionner");
+    await screen.findByText(/Sélection\s: 2/);
+    choose("Modifier");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.queryByLabelText("Catégorie")).not.toBeInTheDocument();
+    expect(dialog.getByText(/Pour changer aussi la catégorie/)).toBeInTheDocument();
+  });
+
+  it("copies the selected ones to the chosen date, with the same amount", async () => {
+    vi.mocked(transactionsApi.record).mockResolvedValue(transaction);
+    await startSelecting();
+    tick("Sélectionner Pain");
+    choose("Dupliquer");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByLabelText("Date des copies")).toHaveValue(isoDay());
+    fireEvent.change(dialog.getByLabelText("Date des copies"), { target: { value: "2027-01-02" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Dupliquer" }));
+
+    await waitFor(() => expect(transactionsApi.record).toHaveBeenCalledTimes(1));
+    expect(transactionsApi.record).toHaveBeenCalledWith(
+      "foyer-1",
+      expect.objectContaining({ note: "Pain", amountCents: 1000, date: "2027-01-02" })
+    );
+  });
+
+  it("deletes everything that matches the filters, beyond the first page, once confirmed", async () => {
+    // The bottom of the list is never in view: only "Tout sélectionner" loads the rest.
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    );
+    const all = Array.from({ length: 60 }, (_, i) => ({
+      ...transaction,
+      id: `t${i}`,
+      note: `N${i}`
+    }));
+    vi.mocked(transactionsApi.list).mockImplementation(async (_, { limit } = {}) =>
+      all.slice(0, limit)
+    );
+    vi.mocked(transactionsApi.remove).mockResolvedValue(undefined);
+    await startSelecting();
+    tick("Tout sélectionner");
+    expect(await screen.findByText(/Sélection\s: 60/)).toBeInTheDocument();
+    tick("Sélectionner N59");
+    choose("Supprimer");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(/59 transactions seront supprimées/)).toBeInTheDocument();
+    expect(transactionsApi.remove).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Supprimer" }));
+
+    await waitFor(() => expect(transactionsApi.remove).toHaveBeenCalledTimes(59));
+    expect(transactionsApi.remove).not.toHaveBeenCalledWith("foyer-1", "t59", 1);
+    vi.unstubAllGlobals();
+  });
+
+  it("empties the selection when a filter changes", async () => {
+    await startSelecting();
+    tick("Sélectionner Pain");
+    expect(screen.getByText(/Sélection\s: 1/)).toBeInTheDocument();
+    tick("À vérifier seulement");
+    expect(await screen.findByText(/Sélection\s: 0/)).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "Sélectionner Pain" })).not.toBeChecked();
+  });
 });

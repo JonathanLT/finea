@@ -750,6 +750,28 @@ const messages: Messages = {
     "Le notifiche di Finéa sono bloccate nelle impostazioni di questo browser. Consentile, poi ricarica la pagina.",
   "Ce navigateur n'a pas pu activer les notifications.":
     "Questo browser non è riuscito ad attivare le notifiche.",
-  Notifications: "Notifiche"
+  Notifications: "Notifiche",
+  Sélectionner: "Seleziona",
+  "Sélectionner {name}": "Seleziona {name}",
+  "Tout sélectionner": "Seleziona tutto",
+  "Sélection : {count}": "Selezione: {count}",
+  "Sélectionnez au moins une transaction.": "Seleziona almeno un movimento.",
+  Actions: "Azioni",
+  "Actions sur la sélection": "Azioni sulla selezione",
+  Terminer: "Fine",
+  "{count} transaction traitée|{count} transactions traitées":
+    "{count} movimento elaborato|{count} movimenti elaborati",
+  "{count} transaction n'a pas été traitée : {reason}|{count} transactions n'ont pas été traitées : {reason}":
+    "{count} movimento non è stato elaborato: {reason}|{count} movimenti non sono stati elaborati: {reason}",
+  "Modifier la sélection": "Modifica la selezione",
+  "Seuls les champs remplis changent.": "Cambiano solo i campi compilati.",
+  "Ne pas changer": "Non cambiare",
+  "Pour changer aussi la catégorie, ne sélectionnez que des dépenses ou que des revenus.":
+    "Per cambiare anche la categoria, seleziona solo spese o solo entrate.",
+  "Dupliquer la sélection": "Duplica la selezione",
+  "Date des copies": "Data delle copie",
+  "Supprimer la sélection ?": "Eliminare la selezione?",
+  "{count} transaction sera supprimée pour toujours.|{count} transactions seront supprimées pour toujours.":
+    "{count} movimento sarà eliminato per sempre.|{count} movimenti saranno eliminati per sempre."
 };
 export default messages;
