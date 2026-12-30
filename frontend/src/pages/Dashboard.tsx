@@ -156,6 +156,8 @@ export default function Dashboard() {
   // Everything below describes the loaded month, which lags `month` while a new one loads.
   const isCurrentMonth = overview.month === currentMonth();
   const monthLabel = formatMonthLabel(overview.month);
+  const thisMonthIndex = data.range.findIndex((o) => o.month === currentMonth());
+  const dayOf = (date: string) => Number(date.slice(8));
   const { start: dateFrom, end: dateTo } = monthBounds(overview.month);
   const latest = data.latest;
   const shares = categoryShares(data.totals);
@@ -336,6 +338,16 @@ export default function Dashboard() {
               amountCents: o.endOfMonthBalanceCents,
               projected: o.endOfMonthBalanceIsProjected
             }))}
+            today={
+              // The chart starts at the end of its first month: today must come after it.
+              thisMonthIndex > 0
+                ? {
+                    position:
+                      thisMonthIndex - 1 + dayOf(isoDay()) / dayOf(monthBounds(currentMonth()).end),
+                    amountCents: overview.currentBalanceCents
+                  }
+                : undefined
+            }
           />
         </section>
         <section className="card p-xl">

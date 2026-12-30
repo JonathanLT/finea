@@ -13,7 +13,8 @@ and `docs/DESIGN.md` for the design system.
 - **Recurring transactions**: salaries, rent and subscriptions are recorded on their own, or skipped
   once; those typed by hand every month are suggested.
 - **Dashboard and projections**: current balance, set to match the bank's at any time, projected
-  end-of-month balance with the household's usual spending counted in, analyses.
+  end-of-month balance with the household's usual spending counted in, today's balance placed against
+  that projection, analyses.
 - **Categories**: eleven to start with, and those that the household adds.
 - **Budgets and alerts**: a monthly amount per category, whose rest can be carried over, a warning
   before it is exceeded or before the balance goes below zero, in the app and by email.

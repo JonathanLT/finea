@@ -9,6 +9,12 @@ const messages: Messages = {
   "Évolution du solde": "Evolução do saldo",
   "{period} : {amount}, projection": "{period}: {amount}, projeção",
   "{period} : {amount}, solde réel": "{period}: {amount}, saldo real",
+  "Aujourd'hui : {amount}, au-dessus de la projection ({projected})":
+    "Hoje: {amount}, acima da projeção ({projected})",
+  "Aujourd'hui : {amount}, en dessous de la projection ({projected})":
+    "Hoje: {amount}, abaixo da projeção ({projected})",
+  "Aujourd'hui : {amount}, égal à la projection ({projected})":
+    "Hoje: {amount}, igual à projeção ({projected})",
   projeté: "projetado",
   réel: "real",
   "Solde réel": "Saldo real",

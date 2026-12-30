@@ -8,6 +8,12 @@ const messages = {
   "Évolution du solde": "Balance over time",
   "{period} : {amount}, projection": "{period}: {amount}, forecast",
   "{period} : {amount}, solde réel": "{period}: {amount}, actual balance",
+  "Aujourd'hui : {amount}, au-dessus de la projection ({projected})":
+    "Today: {amount}, above the forecast ({projected})",
+  "Aujourd'hui : {amount}, en dessous de la projection ({projected})":
+    "Today: {amount}, below the forecast ({projected})",
+  "Aujourd'hui : {amount}, égal à la projection ({projected})":
+    "Today: {amount}, equal to the forecast ({projected})",
   projeté: "forecast",
   réel: "actual",
   "Solde réel": "Actual balance",

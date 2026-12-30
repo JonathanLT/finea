@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import colors from "tailwindcss/colors";
 import { describe, expect, it } from "vitest";
 import css from "../../src/styles/themes.css?raw";
 
@@ -71,5 +72,18 @@ describe.each(themes)("thème %s", (name, palette) => {
     for (const bg of ["surface", "tint-gold", "champagne-soft"]) {
       expect(contrast(palette["champagne-dark"], palette[bg]), bg).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it("keeps today's point visible on the chart, whose colors ignore the theme (3:1)", () => {
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const best = (fill: string) =>
+      Math.max(
+        contrast(rgb(fill), palette.surface),
+        contrast(rgb(colors.slate[900]), palette.surface)
+      );
+    expect(contrast(rgb(colors.red[500]), palette.surface)).toBeGreaterThanOrEqual(3);
+    expect(contrast(rgb(colors.green[600]), palette.surface)).toBeGreaterThanOrEqual(3);
+    // White relies on its dark ring in the light themes.
+    expect(best("#ffffff")).toBeGreaterThanOrEqual(3);
   });
 });

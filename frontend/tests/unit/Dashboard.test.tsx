@@ -90,6 +90,25 @@ describe("Dashboard", () => {
     expect(screen.queryByText("Vos comptes")).not.toBeInTheDocument();
   });
 
+  it("puts today's balance on the chart, on its day", async () => {
+    open();
+    // The line goes from 900 € to 800 €, and is just before halfway on the 15th of 31 days.
+    const today = await screen.findByRole("button", {
+      name: /Aujourd'hui\s:\s1\s000,00\s€,\sau-dessus\sde\sla\sprojection\s\(85\d,\d\d\s€\)/
+    });
+    expect(parseFloat(today.style.left)).toBeCloseTo((15 / 31) * 100);
+  });
+
+  it("leaves today out of a chart of past months", async () => {
+    vi.mocked(dashboardApi.getRange).mockResolvedValue([
+      overview({ month: "2026-10", isPastMonth: true }),
+      overview({ month: "2026-11", isPastMonth: true })
+    ]);
+    open();
+    await screen.findByText("Solde actuel");
+    expect(screen.queryByRole("button", { name: /^Aujourd'hui/ })).not.toBeInTheDocument();
+  });
+
   it("shows each account once there are several, and says when a month cannot end well", async () => {
     setAccounts([
       { id: "s", name: "Livret", kind: "savings", openingBalanceCents: 0, archived: false }

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   axisTicks,
   categoryShares,
+  curveShare,
   monthlyAverages,
   monthlyEffortCents,
   monthRemainderCents,
@@ -100,6 +101,18 @@ describe("percentChange", () => {
     expect(percentChange(105, 100)).toBe(5);
     expect(percentChange(92, 100)).toBe(-8);
     expect(percentChange(100, 0)).toBeNull();
+  });
+});
+
+describe("curveShare", () => {
+  // Points of the curve itself, C.5 0 .5 1 1 1, at t = 0, 0.25, 0.5 and 1.
+  it.each([
+    [0, 0],
+    [0.296875, 0.15625],
+    [0.5, 0.5],
+    [1, 1]
+  ])("at %d of the way, has done %d of the change", (fraction, share) => {
+    expect(curveShare(fraction)).toBeCloseTo(share, 10);
   });
 });
 

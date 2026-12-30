@@ -65,6 +65,15 @@ export function percentChange(current: number, previous: number): number | null 
   return previous === 0 ? null : Math.round(((current - previous) / previous) * 100);
 }
 
+/**
+ * How much of the change between two months BalanceChart's curve has drawn, `fraction` (0 to 1) of
+ * the way along the axis. Solves its Bézier, whose control points are both halfway.
+ */
+export function curveShare(fraction: number): number {
+  const u = Math.sinh(Math.asinh(4 * (fraction - 0.5)) / 3);
+  return 0.5 + 1.5 * u - 2 * u ** 3;
+}
+
 /** Whole-unit axis values, in cents, that cover every balance and always include zero. */
 export function axisTicks(values: number[]): number[] {
   const min = Math.min(0, ...values);
