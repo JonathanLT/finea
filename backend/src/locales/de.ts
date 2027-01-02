@@ -192,6 +192,32 @@ const messages: Record<keyof typeof en, string> = {
   "Cette échéance n'est plus la prochaine. Rechargez la page, puis réessayez.":
     "Dieser Termin ist nicht mehr der nächste. Laden Sie die Seite neu und versuchen Sie es dann erneut.",
   "Les notifications de Finéa arrivent bien sur cet appareil":
-    "Die Benachrichtigungen von Finéa kommen auf diesem Gerät an"
+    "Die Benachrichtigungen von Finéa kommen auf diesem Gerät an",
+  "Vous administrez déjà 5 foyers. Pour en créer un autre, supprimez-en un, ou quittez-le après y avoir nommé un autre administrateur.":
+    "Sie verwalten bereits 5 Haushalte. Um einen weiteren zu erstellen, löschen Sie einen oder verlassen Sie ihn, nachdem Sie einen anderen Administrator ernannt haben.",
+  "Vous avez envoyé beaucoup d'invitations aujourd'hui. Vous pourrez en envoyer d'autres dans {count} heure.|Vous avez envoyé beaucoup d'invitations aujourd'hui. Vous pourrez en envoyer d'autres dans {count} heures.":
+    "Sie haben heute viele Einladungen verschickt. In {count} Stunde können Sie weitere senden.|Sie haben heute viele Einladungen verschickt. In {count} Stunden können Sie weitere senden.",
+  "Cette personne a déjà reçu plusieurs invitations. Demandez-lui de regarder ses courriers indésirables, ou réessayez dans {count} heure.|Cette personne a déjà reçu plusieurs invitations. Demandez-lui de regarder ses courriers indésirables, ou réessayez dans {count} heures.":
+    "Diese Person hat bereits mehrere Einladungen erhalten. Bitten Sie sie, im Spam-Ordner nachzusehen, oder versuchen Sie es in {count} Stunde erneut.|Diese Person hat bereits mehrere Einladungen erhalten. Bitten Sie sie, im Spam-Ordner nachzusehen, oder versuchen Sie es in {count} Stunden erneut.",
+  "Les justificatifs de votre foyer prennent toute la place prévue. Supprimez-en d'anciens, ou joignez un fichier plus léger.":
+    "Die Belege Ihres Haushalts belegen den gesamten vorgesehenen Platz. Löschen Sie alte Belege oder fügen Sie eine kleinere Datei an.",
+  "Finéa n'a plus de place pour les justificatifs. Prévenez la personne qui gère le serveur.":
+    "Finéa hat keinen Platz mehr für Belege. Informieren Sie die Person, die den Server betreibt.",
+  "Finéa reçoit trop de demandes de votre part. Réessayez dans une minute.":
+    "Finéa erhält zu viele Anfragen von Ihnen. Versuchen Sie es in einer Minute erneut.",
+  "Le seuil d'alerte ne peut pas être négatif.": "Der Warnwert darf nicht negativ sein.",
+  "Votre solde est négatif aujourd'hui, et devrait descendre à {amount} le {date}.":
+    "Ihr Kontostand ist heute negativ und dürfte am {date} auf {amount} sinken.",
+  "Votre solde est négatif aujourd'hui : {amount}.": "Ihr Kontostand ist heute negativ: {amount}.",
+  "Votre solde devrait passer sous zéro le {first}, et descendre à {amount} le {date}.":
+    "Ihr Kontostand dürfte am {first} unter null fallen und am {date} auf {amount} sinken.",
+  "Votre solde devrait descendre à {amount} le {date}.":
+    "Ihr Kontostand dürfte am {date} auf {amount} sinken.",
+  "Avec vos dépenses habituelles, votre solde pourrait descendre à {amount} le {date}.":
+    "Mit Ihren üblichen Ausgaben könnte Ihr Kontostand am {date} auf {amount} sinken.",
+  "Votre solde devrait descendre à {amount} le {date}, sous le seuil de {threshold} que vous avez choisi.":
+    "Ihr Kontostand dürfte am {date} auf {amount} sinken, unter den von Ihnen gewählten Warnwert von {threshold}.",
+  "Votre solde est de {amount} aujourd'hui, sous le seuil de {threshold} que vous avez choisi.":
+    "Ihr Kontostand beträgt heute {amount} und liegt unter dem von Ihnen gewählten Warnwert von {threshold}."
 };
 export default messages;

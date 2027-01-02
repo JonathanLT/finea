@@ -191,6 +191,32 @@ const messages: Record<keyof typeof en, string> = {
   "Cette échéance n'est plus la prochaine. Rechargez la page, puis réessayez.":
     "Este vencimiento ya no es el próximo. Vuelve a cargar la página e inténtalo de nuevo.",
   "Les notifications de Finéa arrivent bien sur cet appareil":
-    "Las notificaciones de Finéa llegan bien a este dispositivo"
+    "Las notificaciones de Finéa llegan bien a este dispositivo",
+  "Vous administrez déjà 5 foyers. Pour en créer un autre, supprimez-en un, ou quittez-le après y avoir nommé un autre administrateur.":
+    "Ya administras 5 hogares. Para crear otro, elimina uno o abandónalo después de nombrar a otro administrador.",
+  "Vous avez envoyé beaucoup d'invitations aujourd'hui. Vous pourrez en envoyer d'autres dans {count} heure.|Vous avez envoyé beaucoup d'invitations aujourd'hui. Vous pourrez en envoyer d'autres dans {count} heures.":
+    "Hoy has enviado muchas invitaciones. Podrás enviar más dentro de {count} hora.|Hoy has enviado muchas invitaciones. Podrás enviar más dentro de {count} horas.",
+  "Cette personne a déjà reçu plusieurs invitations. Demandez-lui de regarder ses courriers indésirables, ou réessayez dans {count} heure.|Cette personne a déjà reçu plusieurs invitations. Demandez-lui de regarder ses courriers indésirables, ou réessayez dans {count} heures.":
+    "Esta persona ya ha recibido varias invitaciones. Pídele que mire su correo no deseado o vuelve a intentarlo dentro de {count} hora.|Esta persona ya ha recibido varias invitaciones. Pídele que mire su correo no deseado o vuelve a intentarlo dentro de {count} horas.",
+  "Les justificatifs de votre foyer prennent toute la place prévue. Supprimez-en d'anciens, ou joignez un fichier plus léger.":
+    "Los justificantes de tu hogar ocupan todo el espacio previsto. Elimina algunos antiguos o adjunta un archivo más ligero.",
+  "Finéa n'a plus de place pour les justificatifs. Prévenez la personne qui gère le serveur.":
+    "Finéa ya no tiene espacio para los justificantes. Avisa a la persona que gestiona el servidor.",
+  "Finéa reçoit trop de demandes de votre part. Réessayez dans une minute.":
+    "Finéa recibe demasiadas solicitudes tuyas. Vuelve a intentarlo en un minuto.",
+  "Le seuil d'alerte ne peut pas être négatif.": "El umbral de alerta no puede ser negativo.",
+  "Votre solde est négatif aujourd'hui, et devrait descendre à {amount} le {date}.":
+    "Tu saldo es negativo hoy y debería bajar a {amount} el {date}.",
+  "Votre solde est négatif aujourd'hui : {amount}.": "Tu saldo es negativo hoy: {amount}.",
+  "Votre solde devrait passer sous zéro le {first}, et descendre à {amount} le {date}.":
+    "Tu saldo debería quedar por debajo de cero el {first} y bajar a {amount} el {date}.",
+  "Votre solde devrait descendre à {amount} le {date}.":
+    "Tu saldo debería bajar a {amount} el {date}.",
+  "Avec vos dépenses habituelles, votre solde pourrait descendre à {amount} le {date}.":
+    "Con tus gastos habituales, tu saldo podría bajar a {amount} el {date}.",
+  "Votre solde devrait descendre à {amount} le {date}, sous le seuil de {threshold} que vous avez choisi.":
+    "Tu saldo debería bajar a {amount} el {date}, por debajo del umbral de {threshold} que elegiste.",
+  "Votre solde est de {amount} aujourd'hui, sous le seuil de {threshold} que vous avez choisi.":
+    "Tu saldo es de {amount} hoy, por debajo del umbral de {threshold} que elegiste."
 };
 export default messages;

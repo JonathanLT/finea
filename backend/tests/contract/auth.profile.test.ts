@@ -98,6 +98,7 @@ describe("PATCH /api/foyers/:foyerId", () => {
       accounts: [],
       currency: "EUR",
       openingBalanceCents: 0,
+      alertThresholdCents: 0,
       myRole: "admin"
     });
   });

@@ -1,8 +1,12 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ProjectionsPage from "../../src/pages/ProjectionsPage.js";
-import { dashboardApi, type MonthlyOverview } from "../../src/services/dashboardApi.js";
+import {
+  dashboardApi,
+  type DailyProjection,
+  type MonthlyOverview
+} from "../../src/services/dashboardApi.js";
 
 vi.mock("../../src/components/AppLayout.js", () => ({
   useFoyer: () => ({ foyer: { id: "foyer-1", name: "Dupont" }, me: { id: "u1" }, members: [] })
@@ -39,7 +43,47 @@ const cents = (text: string | null) =>
       .replace(",", "")
   );
 
+const dailyWith = (amountCents: number): DailyProjection => ({
+  lowPoint: { date: "2026-12-27", amountCents, projected: true },
+  days: [{ date: "2026-12-27", balanceCents: amountCents, estimatedCents: 0, movements: [] }]
+});
+
+// What an older offline copy gives.
+beforeEach(() => void vi.spyOn(dashboardApi, "daily").mockRejectedValue(new Error()));
 afterEach(() => vi.restoreAllMocks());
+
+const growing = overview({
+  endOfMonthBalanceCents: 150000,
+  everydaySpending: [
+    { category: "alimentation", source: "budget", referenceCents: 1, estimatedCents: 1 }
+  ]
+});
+
+it("reassures without the daily balance, and shows it when there is one (047)", async () => {
+  await open(growing);
+  expect(screen.getByText(/bonne trajectoire/)).toBeInTheDocument();
+  expect(screen.queryByText("Votre solde jour par jour")).not.toBeInTheDocument();
+});
+
+it("still shows the days when the page stayed open until the next one (047)", async () => {
+  const day = (date: string) => ({ date, balanceCents: 1, estimatedCents: 0, movements: [] });
+  const lowPoint = { date: "2026-12-28", amountCents: 1, projected: true };
+  vi.mocked(dashboardApi.daily)
+    .mockResolvedValueOnce({ lowPoint, days: [day("2026-12-27"), day("2026-12-28")] })
+    .mockResolvedValue({ lowPoint, days: [day("2026-12-28")] });
+  await open(growing);
+  expect(screen.getByRole("slider")).toHaveValue("1");
+  fireEvent.click(screen.getByRole("button", { name: /^3/ }));
+  await waitFor(() => expect(screen.getByRole("slider")).toHaveValue("0"));
+});
+
+it("does not reassure when the balance dips below the threshold first (047 FR-011)", async () => {
+  vi.mocked(dashboardApi.daily).mockResolvedValue(dailyWith(-26000));
+  await open(growing);
+  expect(screen.getByRole("region", { name: "Votre solde jour par jour" })).toBeInTheDocument();
+  expect(screen.queryByText(/bonne trajectoire/)).not.toBeInTheDocument();
+  expect(screen.getByText(/son point bas est de/)).toHaveTextContent("-260,00 € le 27 décembre");
+});
 
 it("shows lines that add up to the balance, and where each estimate comes from", async () => {
   const card = await open(

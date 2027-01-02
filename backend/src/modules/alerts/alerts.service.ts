@@ -5,8 +5,9 @@ import { today } from "../../lib/today.js";
 import { listBudgets } from "../budgets/budgets.service.js";
 import { foyerCategories } from "../categories/categories.service.js";
 import { balanceCents, foyerAccounts } from "../accounts/accounts.service.js";
-import { computeMonthlyOverview } from "../dashboard/dashboard.service.js";
+import { computeDailyProjection } from "../dashboard/daily-projection.js";
 import { collectDueOccurrences } from "../recurring-rules/occurrence-dates.js";
+import { lowPointAlert } from "./low-point-alert.js";
 
 const WINDOW_DAYS = 7;
 
@@ -35,7 +36,8 @@ export interface UpcomingOccurrence {
  */
 export async function computeAlerts(foyerId: string, language: Language) {
   // First, on its own: it generates the occurrences due today, which the rules then reflect.
-  const overview = await computeMonthlyOverview(foyerId);
+  const projection = await computeDailyProjection(foyerId);
+  const { overview, lowPoint } = projection;
   const horizon = today();
   horizon.setUTCDate(horizon.getUTCDate() + WINDOW_DAYS);
 
@@ -69,6 +71,9 @@ export async function computeAlerts(foyerId: string, language: Language) {
       )
     });
   }
+
+  const low = lowPointAlert(projection, foyer.alertThresholdCents, alerts[0], language, amount);
+  if (low) alerts.push(low);
 
   for (const { category, budgetCents, carriedCents, spentCents } of budgets) {
     if (budgetCents === null) continue;
@@ -145,5 +150,9 @@ export async function computeAlerts(foyerId: string, language: Language) {
     };
   });
 
-  return { alerts, upcoming };
+  return {
+    alerts,
+    upcoming,
+    lowPoint: { ...lowPoint, belowThreshold: lowPoint.amountCents < foyer.alertThresholdCents }
+  };
 }

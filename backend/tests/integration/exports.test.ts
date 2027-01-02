@@ -146,6 +146,8 @@ describe("Data export (013)", () => {
         .send({ fileName: "modele.csv", csv: template })
         .expect(200);
       expect(preview).toMatchObject({ importCount: 3, problems: [], duplicates: [] });
+      // A member administers 5 households at most (045).
+      await agent.delete(copy).expect(204);
     }
   });
 

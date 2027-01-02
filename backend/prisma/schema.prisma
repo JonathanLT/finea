@@ -44,6 +44,8 @@ model Foyer {
   currency             String   @default("EUR")
   // What the account held before the first movement recorded; may be negative.
   openingBalanceCents  Int      @default(0)
+  // The balance below which the members want to be told; never negative (047).
+  alertThresholdCents  Int      @default(0)
   defaultSavingsGoalId String?  @unique
   createdAt            DateTime @default(now())
 
@@ -105,6 +107,18 @@ model Invitation {
 
   @@index([foyerId])
   @@map("invitations")
+}
+
+/// Each invitation email of the last 24 hours. No relation: cancelling the invitation, or deleting the
+/// foyer or the account, must not reset the count (045).
+model InvitationSend {
+  id     String   @id @default(uuid())
+  userId String
+  email  String
+  sentAt DateTime @default(now())
+
+  @@index([sentAt])
+  @@map("invitation_sends")
 }
 
 enum TransactionType {

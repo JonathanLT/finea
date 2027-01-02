@@ -784,6 +784,28 @@ const messages: Messages = {
   "Date des copies": "Datum der Kopien",
   "Supprimer la sélection ?": "Auswahl löschen?",
   "{count} transaction sera supprimée pour toujours.|{count} transactions seront supprimées pour toujours.":
-    "{count} Buchung wird endgültig gelöscht.|{count} Buchungen werden endgültig gelöscht."
+    "{count} Buchung wird endgültig gelöscht.|{count} Buchungen werden endgültig gelöscht.",
+  "Finéa est accessible sur invitation. Si vous en avez reçu une, ouvrez le lien de l'e-mail.":
+    "Finéa ist nur auf Einladung zugänglich. Wenn Sie eine erhalten haben, öffnen Sie den Link in der E-Mail.",
+  "Justificatifs : {used} sur {limit}.": "Belege: {used} von {limit}.",
+  "Il reste peu de place. Supprimez d'anciens justificatifs pour pouvoir en joindre d'autres.":
+    "Es ist nur noch wenig Platz. Löschen Sie alte Belege, um weitere anfügen zu können.",
+  "Point bas estimé : {amount} le {date}": "Geschätzter Tiefstand: {amount} am {date}",
+  "Point bas : {amount}, votre solde d'aujourd'hui": "Tiefstand: {amount}, Ihr heutiger Kontostand",
+  "Seuil d'alerte : {amount}": "Warnwert: {amount}",
+  Seuil: "Warnwert",
+  "Jour affiché": "Angezeigter Tag",
+  "{date} : {amount}": "{date}: {amount}",
+  "Voir tous les jours": "Alle Tage anzeigen",
+  "Aucun mouvement prévu.": "Keine Bewegung geplant.",
+  "Votre solde jour par jour": "Ihr Kontostand Tag für Tag",
+  "Votre solde remonte sur la période, mais son point bas est de {amount} le {date}.":
+    "Ihr Kontostand steigt im Zeitraum wieder, sein Tiefstand liegt aber am {date} bei {amount}.",
+  "Seuil d'alerte enregistré": "Warnwert gespeichert",
+  "Seuil d'alerte ({symbol})": "Warnwert ({symbol})",
+  "Finéa prévient tous les membres quand le solde du foyer doit passer sous ce montant.":
+    "Finéa benachrichtigt alle Mitglieder, wenn der Kontostand des Haushalts voraussichtlich unter diesen Betrag fällt.",
+  "{name} a fixé le seuil d'alerte du foyer à {amount}":
+    "{name} hat den Warnwert des Haushalts auf {amount} gesetzt"
 };
 export default messages;

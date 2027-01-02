@@ -32,6 +32,11 @@ describe("AuthPage", () => {
     );
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
+
+  it("tells someone who was not invited what to do (045)", () => {
+    open("/auth?error=invitation_only");
+    expect(screen.getByRole("alert")).toHaveTextContent("ouvrez le lien de l'e-mail");
+  });
 });
 
 describe("FoyerSwitcher", () => {

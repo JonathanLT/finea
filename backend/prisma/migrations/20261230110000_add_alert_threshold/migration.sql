@@ -1,0 +1,1 @@
+ALTER TABLE "foyers" ADD COLUMN "alertThresholdCents" INTEGER NOT NULL DEFAULT 0;

@@ -18,4 +18,15 @@ describe("User Story 1: create a foyer", () => {
     expect(members.body).toHaveLength(1);
     expect(members.body[0]).toMatchObject({ email: "new-user@example.com", role: "admin" });
   });
+
+  it("refuses a sixth household to administer, even when two are asked for at once (045)", async () => {
+    const agent = request.agent(app);
+    await signInWithGoogle(agent, "new-user@example.com");
+    const create = () => agent.post("/api/foyers").send({ name: "Dupont" });
+    for (let i = 0; i < 4; i++) await create().expect(201);
+    const both = await Promise.all([create(), create()]);
+    expect(both.map(({ status }) => status).sort()).toEqual([201, 409]);
+    await agent.delete(`/api/foyers/${(await agent.get("/api/foyers")).body[0].id}`).expect(204);
+    await create().expect(201);
+  });
 });

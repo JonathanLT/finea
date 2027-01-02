@@ -38,7 +38,12 @@ services:
       ALERT_EMAIL: ${ALERT_EMAIL:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      SIGNUP_EMAILS: ${SIGNUP_EMAILS:-}
+      RECEIPTS_FOYER_MB: ${RECEIPTS_FOYER_MB:-200}
+      RECEIPTS_TOTAL_MB: ${RECEIPTS_TOTAL_MB:-1024}
       BACKUP_DIR: /backups
+      BACKUP_KEY: ${BACKUP_KEY:-}
+      UPGRADE_WITHOUT_BACKUP: ${UPGRADE_WITHOUT_BACKUP:-}
     # For the web server of this machine only: Docker's ports go around the firewall.
     ports:
       - "127.0.0.1:${APP_PORT:-3010}:3001"

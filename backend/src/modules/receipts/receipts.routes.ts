@@ -3,7 +3,7 @@ import { z } from "zod";
 import { HttpError } from "../../lib/httpError.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireFoyerMember } from "../../middleware/requireFoyerMember.js";
-import { deleteReceipt, getReceipt, saveReceipt } from "./receipts.service.js";
+import { deleteReceipt, getReceipt, getReceiptUsage, saveReceipt } from "./receipts.service.js";
 
 export const receiptsRouter = Router();
 
@@ -43,6 +43,19 @@ receiptsRouter.put(
         data
       );
       res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+receiptsRouter.get(
+  "/:foyerId/receipts/usage",
+  requireAuth,
+  requireFoyerMember,
+  async (req, res, next) => {
+    try {
+      res.json(await getReceiptUsage(req.params.foyerId));
     } catch (err) {
       next(err);
     }

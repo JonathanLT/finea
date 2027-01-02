@@ -8,6 +8,13 @@
 
 **Input**: User description: "Justificatifs : permettre à un utilisateur de joindre une pièce justificative (photo de reçu, facture PDF) à une transaction, pour en garder la preuve et faciliter une déclaration fiscale ou un remboursement ultérieur."
 
+## Clarifications
+
+### Session 2026-12-30
+
+- Q: Que change la spec 045 ? → A: Les justificatifs d'un foyer sont limités à 200 Mo et ceux de l'installation à 1 Go,
+  deux valeurs réglables. La place occupée se lit dans les paramètres du foyer.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Joindre un justificatif à une transaction (Priority: P1)

@@ -58,6 +58,11 @@ et ouvrir l'application en HTTPS.
 - Q: Depuis quelle adresse partent les e-mails ? → A: Une adresse Gmail, avec un mot de passe
   d'application. Le domaine ne change pas.
 
+### Session 2026-12-30
+
+- Q: Que change la spec 046 ? → A: Une copie de la base précède les migrations (FR-005) ; sans elle, la nouvelle
+  version ne démarre pas. Une seconde adresse dit si les copies sont fiables (FR-007).
+
 ## Requirements *(mandatory)*
 
 - **FR-001**: L'ensemble (application, base, HTTPS) DOIT se lancer et se mettre à jour en une commande.

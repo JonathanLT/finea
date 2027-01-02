@@ -773,6 +773,28 @@ const messages = {
   "Date des copies": "Date of the copies",
   "Supprimer la sélection ?": "Delete the selection?",
   "{count} transaction sera supprimée pour toujours.|{count} transactions seront supprimées pour toujours.":
-    "{count} transaction will be deleted forever.|{count} transactions will be deleted forever."
+    "{count} transaction will be deleted forever.|{count} transactions will be deleted forever.",
+  "Finéa est accessible sur invitation. Si vous en avez reçu une, ouvrez le lien de l'e-mail.":
+    "Finéa is by invitation. If you have received one, open the link in the email.",
+  "Justificatifs : {used} sur {limit}.": "Receipts: {used} of {limit}.",
+  "Il reste peu de place. Supprimez d'anciens justificatifs pour pouvoir en joindre d'autres.":
+    "There is little room left. Delete old receipts so that you can attach others.",
+  "Point bas estimé : {amount} le {date}": "Estimated low point: {amount} on {date}",
+  "Point bas : {amount}, votre solde d'aujourd'hui": "Low point: {amount}, your balance today",
+  "Seuil d'alerte : {amount}": "Alert threshold: {amount}",
+  Seuil: "Threshold",
+  "Jour affiché": "Day shown",
+  "{date} : {amount}": "{date}: {amount}",
+  "Voir tous les jours": "See every day",
+  "Aucun mouvement prévu.": "Nothing planned.",
+  "Votre solde jour par jour": "Your balance day by day",
+  "Votre solde remonte sur la période, mais son point bas est de {amount} le {date}.":
+    "Your balance goes back up over the period, but its low point is {amount} on {date}.",
+  "Seuil d'alerte enregistré": "Alert threshold saved",
+  "Seuil d'alerte ({symbol})": "Alert threshold ({symbol})",
+  "Finéa prévient tous les membres quand le solde du foyer doit passer sous ce montant.":
+    "Finéa tells every member when the household's balance is expected to go below this amount.",
+  "{name} a fixé le seuil d'alerte du foyer à {amount}":
+    "{name} set the household's alert threshold to {amount}"
 };
 export default messages;

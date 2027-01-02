@@ -778,6 +778,29 @@ const messages: Messages = {
   "Date des copies": "Data das cópias",
   "Supprimer la sélection ?": "Eliminar a seleção?",
   "{count} transaction sera supprimée pour toujours.|{count} transactions seront supprimées pour toujours.":
-    "{count} movimento será eliminado para sempre.|{count} movimentos serão eliminados para sempre."
+    "{count} movimento será eliminado para sempre.|{count} movimentos serão eliminados para sempre.",
+  "Finéa est accessible sur invitation. Si vous en avez reçu une, ouvrez le lien de l'e-mail.":
+    "O Finéa é acessível por convite. Se recebeu um, abra a ligação do e-mail.",
+  "Justificatifs : {used} sur {limit}.": "Comprovativos: {used} de {limit}.",
+  "Il reste peu de place. Supprimez d'anciens justificatifs pour pouvoir en joindre d'autres.":
+    "Resta pouco espaço. Elimine comprovativos antigos para poder anexar outros.",
+  "Point bas estimé : {amount} le {date}": "Ponto mais baixo estimado: {amount} a {date}",
+  "Point bas : {amount}, votre solde d'aujourd'hui":
+    "Ponto mais baixo: {amount}, o seu saldo de hoje",
+  "Seuil d'alerte : {amount}": "Limite de alerta: {amount}",
+  Seuil: "Limite",
+  "Jour affiché": "Dia apresentado",
+  "{date} : {amount}": "{date}: {amount}",
+  "Voir tous les jours": "Ver todos os dias",
+  "Aucun mouvement prévu.": "Nenhum movimento previsto.",
+  "Votre solde jour par jour": "O seu saldo dia a dia",
+  "Votre solde remonte sur la période, mais son point bas est de {amount} le {date}.":
+    "O seu saldo volta a subir no período, mas o ponto mais baixo é de {amount} a {date}.",
+  "Seuil d'alerte enregistré": "Limite de alerta guardado",
+  "Seuil d'alerte ({symbol})": "Limite de alerta ({symbol})",
+  "Finéa prévient tous les membres quand le solde du foyer doit passer sous ce montant.":
+    "A Finéa avisa todos os membros quando se prevê que o saldo do agregado desça abaixo deste valor.",
+  "{name} a fixé le seuil d'alerte du foyer à {amount}":
+    "{name} definiu o limite de alerta do agregado em {amount}"
 };
 export default messages;

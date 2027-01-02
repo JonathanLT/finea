@@ -133,6 +133,48 @@ describe("Dashboard", () => {
     expect(screen.queryByText(/sur la bonne voie/)).not.toBeInTheDocument();
   });
 
+  it("shows the low point of the current month, and does not reassure below the threshold (047)", async () => {
+    const lowPoint = { date: "2026-12-27", amountCents: -26000, projected: true };
+    const of = (given: object) =>
+      vi.mocked(alertsApi.get).mockResolvedValue({
+        alerts: [],
+        upcoming: [],
+        lowPoint: { ...lowPoint, belowThreshold: false, ...given }
+      });
+    of({});
+    const { unmount } = open();
+    const link = await screen.findByRole("link", { name: /Point bas estimé/ });
+    expect(link).toHaveTextContent("-260,00 € le 27 décembre 2026");
+    expect(link).toHaveAttribute("href", "/foyers/f1/projections#daily");
+    expect(screen.getByText(/sur la bonne voie/)).toBeInTheDocument();
+    unmount();
+
+    of({ projected: false, belowThreshold: true });
+    open();
+    expect(await screen.findByRole("link", { name: /solde d'aujourd'hui/ })).toBeInTheDocument();
+    expect(screen.queryByText(/sur la bonne voie/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["another month", "2026-11", true],
+    ["an older offline copy", "2026-12", false]
+  ])("shows no low point for %s", async (_case, month, present) => {
+    if (present) {
+      vi.mocked(alertsApi.get).mockResolvedValue({
+        alerts: [],
+        upcoming: [],
+        lowPoint: { date: "2026-12-27", amountCents: 1, projected: true, belowThreshold: false }
+      });
+    }
+    vi.mocked(dashboardApi.getRange).mockResolvedValue([
+      overview({ month: "2026-10", isPastMonth: true }),
+      overview({ month })
+    ]);
+    open();
+    await screen.findByText("Solde actuel");
+    expect(screen.queryByText(/Point bas/)).not.toBeInTheDocument();
+  });
+
   it("says why it has nothing to show", async () => {
     vi.mocked(dashboardApi.getRange).mockRejectedValue(new ApiError(500, "Panne"));
     open();

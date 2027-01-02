@@ -6,6 +6,7 @@ import { translate, type Language } from "../../lib/i18n.js";
 import { displayName } from "../../lib/people.js";
 import { logActivity } from "../activity/activity.service.js";
 import { findOrLinkOrCreateGoogleUser } from "../auth/auth.service.js";
+import { countInvitation, uncountInvitation } from "./invitation-limits.js";
 import { sendNow } from "../notifications/notifications.service.js";
 import type { GooglePayload } from "../../lib/googleAuth.js";
 
@@ -34,7 +35,8 @@ export async function createOrRefreshInvitation(
     where: { foyerId, email, status: "pending" }
   });
 
-  const invitation = await prisma.$transaction(async (tx) => {
+  const { invitation, sendId } = await prisma.$transaction(async (tx) => {
+    const sendId = await countInvitation(tx, invitedByUserId, email);
     await logActivity(tx, {
       foyerId,
       actorUserId: invitedByUserId,
@@ -42,14 +44,15 @@ export async function createOrRefreshInvitation(
       subject: "member",
       details: { name: email }
     });
-    return existingPending
+    const invitation = await (existingPending
       ? tx.invitation.update({
           where: { id: existingPending.id },
           data: { tokenHash, expiresAt, invitedByUserId }
         })
       : tx.invitation.create({
           data: { foyerId, email, invitedByUserId, tokenHash, expiresAt }
-        });
+        }));
+    return { invitation, sendId };
   });
 
   // The invited person's language is unknown: the one of whoever invites them is the best guess.
@@ -78,7 +81,10 @@ export async function createOrRefreshInvitation(
       }
     },
     foyerId
-  );
+  ).catch(async (err) => {
+    await uncountInvitation(sendId);
+    throw err;
+  });
 
   return invitation;
 }
@@ -169,7 +175,7 @@ export async function acceptInvitation(
         { email: invitation.email }
       );
     }
-    userId = (await findOrLinkOrCreateGoogleUser(googlePayload)).id;
+    userId = (await findOrLinkOrCreateGoogleUser(googlePayload, true)).id;
   }
   const existingMembership = await prisma.foyerMembership.findUnique({
     where: { userId_foyerId: { userId, foyerId: invitation.foyerId } }

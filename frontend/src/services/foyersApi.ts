@@ -9,6 +9,8 @@ export interface Foyer {
   currency: string;
   /** What the account held before the first movement recorded; may be negative. */
   openingBalanceCents: number;
+  /** The balance below which the members are told. Absent from an older offline copy. */
+  alertThresholdCents?: number;
   myRole: "admin" | "member";
   /** Absent from a copy kept offline by an older version. */
   categories?: Category[];
@@ -45,6 +47,9 @@ export const foyersApi = {
   list: () => apiClient.get<Foyer[]>("/foyers"),
   update: (foyerId: string, changes: Partial<Pick<Foyer, "name" | "currency">>) =>
     apiClient.patch<Foyer>(`/foyers/${foyerId}`, changes),
+  /** For any member. */
+  setAlertThreshold: (foyerId: string, amountCents: number) =>
+    apiClient.put<void>(`/foyers/${foyerId}/alert-threshold`, { amountCents }),
   delete: (foyerId: string) => apiClient.delete<void>(`/foyers/${foyerId}`),
   /** Erases all that is about money, for every member. Admins only. */
   reset: (foyerId: string) => apiClient.post<void>(`/foyers/${foyerId}/reset`),

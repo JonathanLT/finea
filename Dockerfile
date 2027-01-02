@@ -31,5 +31,5 @@ RUN mkdir /backups && chown node /backups
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=30s --start-period=30s CMD wget -qO /dev/null http://127.0.0.1:3001/api/health
-# If a migration fails, the new version does not start.
-CMD ["sh", "-c", "npx prisma migrate deploy && exec node dist/src/server.js"]
+# The database is copied before a migration. If either fails, the new version does not start (046).
+CMD ["sh", "-c", "node dist/src/upgrade.js && exec node dist/src/server.js"]

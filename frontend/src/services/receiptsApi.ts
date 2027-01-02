@@ -9,5 +9,8 @@ export const receiptsApi = {
   /** Replaces the transaction's receipt, if it has one. */
   save: (tx: Transaction, file: File) =>
     apiClient.putFile(`${path(tx)}?${new URLSearchParams({ name: file.name })}`, file),
+  /** Of all the receipts of the foyer. */
+  usage: (foyerId: string) =>
+    apiClient.get<{ usedBytes: number; limitBytes: number }>(`/foyers/${foyerId}/receipts/usage`),
   remove: (tx: Transaction) => apiClient.delete<void>(path(tx))
 };

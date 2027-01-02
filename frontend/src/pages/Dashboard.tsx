@@ -17,7 +17,7 @@ import {
   Wallet
 } from "lucide-react";
 import { activityApi, type ActivityEntry } from "../services/activityApi.js";
-import { alertsApi, type Alert } from "../services/alertsApi.js";
+import { alertsApi, type Alert, type LowPoint } from "../services/alertsApi.js";
 import { budgetsApi, type CategoryBudget } from "../services/budgetsApi.js";
 import {
   dashboardApi,
@@ -78,6 +78,7 @@ interface Data {
   rules: RecurringRule[];
   /** Today's, whatever the viewed month. */
   alerts: Alert[];
+  lowPoint?: LowPoint & { belowThreshold: boolean };
   activity: ActivityEntry[];
 }
 
@@ -111,7 +112,7 @@ export default function Dashboard() {
       activityApi.list(foyer.id)
     ])
       .then(
-        ([range, before, latest, totals, budgets, rules, { alerts }, activity]) =>
+        ([range, before, latest, totals, budgets, rules, { alerts, lowPoint }, activity]) =>
           !stale &&
           setData({
             range,
@@ -121,6 +122,7 @@ export default function Dashboard() {
             budgets,
             rules,
             alerts,
+            lowPoint,
             activity: activity.entries.slice(0, 3)
           })
       )
@@ -219,9 +221,8 @@ export default function Dashboard() {
         {/* "On track" would contradict an alert below. */}
         {isCurrentMonth &&
           overview.endOfMonthBalanceCents >= 0 &&
-          !data.alerts.some(({ severity }) => severity === "danger") && (
-            <MonthTip overview={overview} />
-          )}
+          !data.alerts.some(({ severity }) => severity === "danger") &&
+          !data.lowPoint?.belowThreshold && <MonthTip overview={overview} />}
         <button type="button" onClick={() => setAdding(true)} className="btn btn-primary">
           <Plus size={18} aria-hidden="true" /> {t("Nouvelle transaction")}
         </button>
@@ -474,6 +475,21 @@ export default function Dashboard() {
                   amount: formatSignedCents(-everyday)
                 })}
               </p>
+            )}
+            {isCurrentMonth && data.lowPoint && (
+              <Link
+                to={`/foyers/${foyer.id}/projections#daily`}
+                className="mt-md inline-block py-sm text-sm font-medium underline focus-visible:outline-white"
+              >
+                {data.lowPoint.projected
+                  ? t("Point bas estimé : {amount} le {date}", {
+                      amount: formatCents(data.lowPoint.amountCents),
+                      date: formatDate(data.lowPoint.date)
+                    })
+                  : t("Point bas : {amount}, votre solde d'aujourd'hui", {
+                      amount: formatCents(data.lowPoint.amountCents)
+                    })}
+              </Link>
             )}
             <Link
               to={`/foyers/${foyer.id}/projections`}

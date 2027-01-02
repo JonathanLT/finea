@@ -4,7 +4,7 @@ import { HttpError } from "../../lib/httpError.js";
 import { logActivity } from "../activity/activity.service.js";
 
 function toApi(
-  { id, name, currency, openingBalanceCents }: Foyer,
+  { id, name, currency, openingBalanceCents, alertThresholdCents }: Foyer,
   myRole: FoyerRole,
   { categories, accounts }: { categories: Category[]; accounts: Account[] }
 ) {
@@ -13,6 +13,7 @@ function toApi(
     name,
     currency,
     openingBalanceCents,
+    alertThresholdCents,
     myRole,
     /** The foyer's own, those it deleted included: past transactions still need their name. */
     categories: categories.map((category) => ({
@@ -36,13 +37,23 @@ const withLists = {
   accounts: { orderBy: { createdAt: "asc" } }
 } as const;
 
+/** Also written in the refusal below. */
+const MAX_ADMINISTERED = 5;
+
 export async function createFoyer(userId: string, name: string, currency?: string) {
-  const foyer = await prisma.foyer.create({
-    data: {
-      name,
-      currency,
-      memberships: { create: { userId, role: "admin" } }
+  const foyer = await prisma.$transaction(async (tx) => {
+    // Two requests at once must not both be the last one allowed (045 FR-006).
+    await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`;
+    const administered = await tx.foyerMembership.count({ where: { userId, role: "admin" } });
+    if (administered >= MAX_ADMINISTERED) {
+      throw new HttpError(
+        409,
+        "Vous administrez déjà 5 foyers. Pour en créer un autre, supprimez-en un, ou quittez-le après y avoir nommé un autre administrateur."
+      );
     }
+    return tx.foyer.create({
+      data: { name, currency, memberships: { create: { userId, role: "admin" } } }
+    });
   });
   return toApi(foyer, "admin", { categories: [], accounts: [] });
 }
@@ -74,6 +85,28 @@ export async function updateFoyer(
   });
 }
 
+/** For any member: the balance below which they all want to be told (047). */
+export async function setAlertThreshold(
+  foyerId: string,
+  actorUserId: string,
+  alertThresholdCents: number
+) {
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.foyer.updateMany({
+      where: { id: foyerId, NOT: { alertThresholdCents } },
+      data: { alertThresholdCents }
+    });
+    if (count === 0) return;
+    await logActivity(tx, {
+      foyerId,
+      actorUserId,
+      action: "updated",
+      subject: "foyer",
+      details: { thresholdCents: alertThresholdCents }
+    });
+  });
+}
+
 export async function listMyFoyers(userId: string) {
   const memberships = await prisma.foyerMembership.findMany({
     where: { userId },
@@ -90,7 +123,7 @@ export async function resetFoyer(foyerId: string, actorUserId: string) {
     await tx.$queryRaw`SELECT 1 FROM foyers WHERE id = ${foyerId} FOR UPDATE`;
     await tx.foyer.update({
       where: { id: foyerId },
-      data: { openingBalanceCents: 0, defaultSavingsGoalId: null }
+      data: { openingBalanceCents: 0, alertThresholdCents: 0, defaultSavingsGoalId: null }
     });
     const where = { foyerId };
     await tx.savingsGoal.deleteMany({ where });

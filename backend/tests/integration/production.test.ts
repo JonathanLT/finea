@@ -62,4 +62,23 @@ describe("Production (028, 029)", () => {
     vi.spyOn(prisma, "$queryRaw").mockRejectedValueOnce(new Error("password for finea"));
     await request(app).get("/api/health").expect(503, { status: "unavailable" });
   });
+
+  it("says apart whether the copies can be relied on (046)", async () => {
+    const app = createApp();
+    const check = (status: number, text: string) =>
+      request(app).get("/api/health/backups").expect(status, { status: text });
+    vi.stubEnv("BACKUP_DIR", directory);
+    await check(503, "late");
+    await writeFile(path.join(directory, "finea-base-2026-12-25.dump"), "");
+    await check(200, "ok");
+    await writeFile(path.join(directory, "finea-essai.json"), '{"ok":false}');
+    await check(503, "late");
+    await request(app).get("/api/health").expect(200);
+
+    vi.stubEnv("BACKUP_DIR", "");
+    await check(200, "ok");
+    vi.stubEnv("NODE_ENV", "production");
+    await check(503, "late");
+    vi.unstubAllEnvs();
+  });
 });

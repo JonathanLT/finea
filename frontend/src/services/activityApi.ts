@@ -29,6 +29,7 @@ export interface ActivityEntry {
   details: {
     category?: TransactionCategory;
     amountCents?: number;
+    thresholdCents?: number;
     date?: string;
     note?: string | null;
     name?: string;

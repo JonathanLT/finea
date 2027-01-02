@@ -26,7 +26,9 @@ export function takeReturnPage(): string | null {
   return page;
 }
 
-async function send(path: string, options: RequestInit = {}): Promise<Response> {
+const MAX_RETRIES = 3;
+
+async function send(path: string, options: RequestInit = {}, retries = 0): Promise<Response> {
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
     credentials: "include",
@@ -48,6 +50,14 @@ async function send(path: string, options: RequestInit = {}): Promise<Response> 
   });
   // Set by public/sw.js on the copy it gives when the server cannot be reached.
   offline.set(res.headers.has("X-Finea-Copy"));
+
+  // Too many requests in this minute, such as a bulk action: this one was not executed, and can be
+  // sent again (045 FR-016). The longer limits do not say when to come back.
+  const seconds = Number(res.headers.get("Retry-After"));
+  if (res.status === 429 && seconds > 0 && seconds <= 60 && retries < MAX_RETRIES) {
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    return send(path, options, retries + 1);
+  }
 
   if (!res.ok) {
     let message = DEFAULT_MESSAGE;

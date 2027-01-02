@@ -17,7 +17,20 @@ export interface UpcomingOccurrence {
   alert: Alert | null;
 }
 
+/** The lowest balance expected until the end of the month (047). */
+export interface LowPoint {
+  date: string;
+  amountCents: number;
+  /** False when it is today's balance: nothing lower is expected. */
+  projected: boolean;
+}
+
 export const alertsApi = {
   get: (foyerId: string) =>
-    apiClient.get<{ alerts: Alert[]; upcoming: UpcomingOccurrence[] }>(`/foyers/${foyerId}/alerts`)
+    apiClient.get<{
+      alerts: Alert[];
+      upcoming: UpcomingOccurrence[];
+      /** Absent from a copy kept offline by an older version. */
+      lowPoint?: LowPoint & { belowThreshold: boolean };
+    }>(`/foyers/${foyerId}/alerts`)
 };

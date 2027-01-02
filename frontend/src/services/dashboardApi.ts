@@ -1,4 +1,5 @@
 import type { AccountId } from "./accountsApi.js";
+import type { LowPoint } from "./alertsApi.js";
 import { apiClient } from "./apiClient.js";
 import type { TransactionCategory, TransactionType } from "./transactionsApi.js";
 
@@ -42,6 +43,19 @@ export interface MonthlyOverview {
   everydaySpending: EverydaySpending[];
 }
 
+export interface DailyProjection {
+  lowPoint: LowPoint;
+  /** From today to the end of the month, or 7 days ahead if that is later. */
+  days: {
+    date: string;
+    /** At the end of the day. */
+    balanceCents: number;
+    /** Everyday spending expected that day, already taken off the balance. */
+    estimatedCents: number;
+    movements: { category: TransactionCategory; note: string | null; effectCents: number }[];
+  }[];
+}
+
 /** What was recorded in a month. */
 export type MonthlyTotals = Pick<
   MonthlyOverview,
@@ -65,6 +79,8 @@ export const dashboardApi = {
     apiClient.get<MonthlyTotals[]>(
       `/foyers/${foyerId}/monthly-totals?${new URLSearchParams({ month, count: String(count), ...(member && { member }) })}`
     ),
+
+  daily: (foyerId: string) => apiClient.get<DailyProjection>(`/foyers/${foyerId}/daily-projection`),
 
   get: (foyerId: string, month?: string) =>
     apiClient.get<MonthlyOverview>(`/foyers/${foyerId}/dashboard${month ? `?month=${month}` : ""}`),

@@ -70,7 +70,7 @@ async function fill(foyerId: string, userId: string) {
   });
   await prisma.foyer.update({
     where: { id: foyerId },
-    data: { openingBalanceCents: 9900, defaultSavingsGoalId: goal.id }
+    data: { openingBalanceCents: 9900, alertThresholdCents: 500, defaultSavingsGoalId: goal.id }
   });
   await prisma.sentNotification.create({
     data: { userId, key: `${foyerId}:negative:2026-12` }
@@ -82,6 +82,7 @@ async function contents(foyerId: string) {
   const foyer = await prisma.foyer.findUniqueOrThrow({ where: { id: foyerId } });
   return {
     openingBalanceCents: foyer.openingBalanceCents,
+    alertThresholdCents: foyer.alertThresholdCents,
     defaultGoal: foyer.defaultSavingsGoalId !== null,
     rows: await Promise.all([
       prisma.transaction.count({ where }),
@@ -97,8 +98,18 @@ async function contents(foyerId: string) {
     ])
   };
 }
-const FULL = { openingBalanceCents: 9900, defaultGoal: true, rows: Array(10).fill(1) };
-const EMPTY = { openingBalanceCents: 0, defaultGoal: false, rows: Array(10).fill(0) };
+const FULL = {
+  openingBalanceCents: 9900,
+  alertThresholdCents: 500,
+  defaultGoal: true,
+  rows: Array(10).fill(1)
+};
+const EMPTY = {
+  openingBalanceCents: 0,
+  alertThresholdCents: 0,
+  defaultGoal: false,
+  rows: Array(10).fill(0)
+};
 
 describe("041-foyer-reset", () => {
   beforeEach(resetDb);

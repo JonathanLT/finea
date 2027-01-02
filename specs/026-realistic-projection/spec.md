@@ -19,6 +19,12 @@ récurrences actives."
   ce que la catégorie a coûté les mois précédents. C'est un montant que le foyer a choisi, et qu'il
   peut corriger.
 
+### Session 2026-12-30
+
+- Q: Que change la spec 047 ? → A: L'estimation des dépenses courantes est répartie en parts égales sur les jours
+  restants, pour donner un solde par jour. Son total et le solde de fin de mois ne changent pas. Le message rassurant est
+  aussi masqué quand le point bas est sous le seuil du foyer.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Un solde prévu qui compte la vie courante (Priority: P1)

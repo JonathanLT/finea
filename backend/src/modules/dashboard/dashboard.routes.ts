@@ -9,6 +9,7 @@ import {
   expensesByCategory,
   monthlyTotals
 } from "./dashboard.service.js";
+import { computeDailyProjection } from "./daily-projection.js";
 import { monthSchema } from "./dashboard.validation.js";
 
 export const dashboardRouter = Router();
@@ -45,6 +46,23 @@ dashboardRouter.get(
     try {
       const { month, count } = rangeSchema.parse(req.query);
       res.status(200).json(await computeMonthlyOverviews(req.params.foyerId, month, count));
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+dashboardRouter.get(
+  "/:foyerId/daily-projection",
+  requireAuth,
+  requireFoyerMember,
+  async (req, res, next) => {
+    try {
+      const { days, lowPoint } = await computeDailyProjection(req.params.foyerId);
+      res.status(200).json({
+        lowPoint,
+        days: days.map(({ certainCents: _certainCents, ...day }) => day)
+      });
     } catch (err) {
       next(err);
     }

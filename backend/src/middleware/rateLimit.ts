@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import { MemoryStore, rateLimit, type Options } from "express-rate-limit";
+import { ipKeyGenerator, MemoryStore, rateLimit, type Options } from "express-rate-limit";
 import { requestLanguage, translate } from "../lib/i18n.js";
 
 const MINUTE = 60 * 1000;
@@ -23,6 +23,24 @@ export const limitByIp = () =>
       message: translate(
         requestLanguage(req),
         "Trop de tentatives. Patientez 15 minutes avant de réessayer."
+      )
+    })
+  });
+
+/**
+ * On everything, for a program gone wild (045 FR-015). The only one that says when to come back
+ * (Retry-After, which needs `standardHeaders`): the frontend then waits and sends again.
+ */
+export const limitRequests = () =>
+  limiter({
+    windowMs: MINUTE,
+    limit: 600,
+    standardHeaders: true,
+    keyGenerator: (req) => req.session.userId ?? ipKeyGenerator(req.ip ?? ""),
+    message: (req: Request) => ({
+      message: translate(
+        requestLanguage(req),
+        "Finéa reçoit trop de demandes de votre part. Réessayez dans une minute."
       )
     })
   });

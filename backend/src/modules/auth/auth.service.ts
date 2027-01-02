@@ -1,6 +1,7 @@
 import { prisma } from "../../lib/prisma.js";
 import { HttpError } from "../../lib/httpError.js";
 import type { GooglePayload } from "../../lib/googleAuth.js";
+import { maySignUp } from "./sign-up.js";
 import { deleteFoyer, leaveFoyer } from "../foyers/foyers.service.js";
 import type { User } from "@prisma/client";
 
@@ -30,9 +31,9 @@ export function toProfile(user: User) {
  * Resolves a verified Google sign-in to a user: by its permanent googleId first; failing
  * that, by a one-time email bridge onto a pre-existing, not-yet-linked account (FR-005a);
  * otherwise creates a new account. `payload.email` has already been confirmed by Google
- * (googleAuth.ts) before this is ever called.
+ * (googleAuth.ts) before this is ever called. `invited`: they hold a valid invitation (045).
  */
-export async function findOrLinkOrCreateGoogleUser(payload: GooglePayload) {
+export async function findOrLinkOrCreateGoogleUser(payload: GooglePayload, invited = false) {
   // Google only gives the photo here: each sign-in brings the current one.
   const pictureUrl = payload.pictureUrl ?? null;
   const byGoogleId = await prisma.user.findUnique({ where: { googleId: payload.googleId } });
@@ -51,6 +52,10 @@ export async function findOrLinkOrCreateGoogleUser(payload: GooglePayload) {
   // linking it would hand that person someone else's household.
   if (byEmail) throw new HttpError(409, "La connexion avec Google a échoué.");
 
+  // Its status alone tells the sign-in page which refusal it is.
+  if (!invited && !maySignUp(payload.email)) {
+    throw new HttpError(403, "La connexion avec Google a échoué.");
+  }
   return prisma.user.create({
     data: {
       googleId: payload.googleId,

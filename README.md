@@ -14,10 +14,11 @@ and `docs/DESIGN.md` for the design system.
   once; those typed by hand every month are suggested.
 - **Dashboard and projections**: current balance, set to match the bank's at any time, projected
   end-of-month balance with the household's usual spending counted in, today's balance placed against
-  that projection, analyses.
+  that projection, the lowest balance expected before then and what leads to it day by day, analyses.
 - **Categories**: eleven to start with, and those that the household adds.
 - **Budgets and alerts**: a monthly amount per category, whose rest can be carried over, a warning
-  before it is exceeded or before the balance goes below zero, in the app and by email.
+  before it is exceeded or before the balance goes below zero, or below a threshold that the household
+  chooses, in the app and by email.
 - **Savings goals**, fed by hand or by the "Épargne" expenses.
 - **Import** of a bank statement as downloaded, in CSV or OFX: each label is sorted once, and what the
   household already recorded is verified instead of added twice. **Export** in CSV.
@@ -113,17 +114,31 @@ the value of `.env.example` uses the container above. A copy that fails is recor
 and tried again an hour later.
 
 ```bash
-npm run backup   # one more copy, right now
+npm run backup         # one more copy, right now
+npm run backup:check   # restores the latest one apart, and says whether it is whole
 ```
 
-To restore, **which replaces everything in the database**, with the backend stopped:
+- Each copy has a `.json` file next to it: what the copy must hold once restored. Keep both together.
+- Once a week the backend restores the latest copy into a database of its own, `<database>_essai`, compares, and
+  drops it. `finea-essai.json` holds the last result; a failure is an incident, like copies that stop for 36 hours.
+  It needs twice the size of the database free, and looks at the disk of `BACKUP_DIR`: if the database is on
+  another one, watch that one yourself. `RESTORE_COMMAND` is to `pg_restore` what `BACKUP_COMMAND` is to `pg_dump`.
+- The copies hold every amount and receipt in clear: keep them where only you can read them. With `BACKUP_KEY`
+  (`openssl rand -hex 32`), the next ones are encrypted and end with `.enc`. **Keep that key somewhere else too:
+  without it, they are lost.** The key hides the copies; it does not protect a server that someone else controls.
+
+To restore, with the backend stopped. The copy goes into a new database, which then takes the place of the other:
+nothing is lost if it fails, and nothing of a newer version of Finéa stays behind.
 
 ```bash
-docker exec -i finea-postgres pg_restore -U finea -d finea --clean --if-exists --no-owner \
-  --single-transaction < finea-base-2026-12-25.dump
+docker exec finea-postgres createdb -U finea finea_retour
+docker exec -i finea-postgres pg_restore -U finea -d finea_retour --no-owner --exit-on-error \
+  < finea-base-2026-12-25.dump
+docker exec finea-postgres psql -U finea -d postgres \
+  -c 'ALTER DATABASE finea RENAME TO finea_avant' -c 'ALTER DATABASE finea_retour RENAME TO finea'
 ```
 
-The copies hold every amount and receipt in clear: keep them where only you can read them.
+Once all is well: `docker exec finea-postgres dropdb -U finea finea_avant`.
 
 ## Production
 
@@ -179,7 +194,16 @@ The app then answers on `127.0.0.1:3010` (`APP_PORT`), for this server only. HTT
   ports 80 and 443 are free: `COMPOSE_PROFILES=https` in `.env`.
 
 - Add `https://<your domain>/api/auth/google/callback` to the redirect URIs of the Google client.
-- Migrations run when the app starts; if one fails, the new version does not start.
+- `SIGNUP_EMAILS` says who may open an account without an invitation: addresses separated by commas, or `*` for
+  everyone. **Empty, only invited people can**, and the app says so when it starts: put your own address there
+  before the first sign-in. Existing accounts keep working whatever it says. In development, empty means everyone.
+- `RECEIPTS_FOYER_MB` (200) and `RECEIPTS_TOTAL_MB` (1024) limit the room that receipts take, for each household and
+  for all of them. Reaching the second one is reported to `ALERT_EMAIL`. Beyond, nothing is deleted: new ones are refused.
+- Fixed limits: 5 households administered by one member, 10 invitations sent by a member and 3 received by an address
+  in 24 hours, 600 requests a minute for an account, or for an address when nobody is signed in.
+- Migrations run when the app starts, after a copy of the database (`finea-avant-<version>-<date>-<time>.dump`; the
+  last 5 are kept). If the copy or a migration fails, the new version does not start: `docker compose logs app`
+  says why, and "Going back" below what to do. `UPGRADE_WITHOUT_BACKUP=true` goes on without a copy.
 - `SMTP_FROM` must be an address that the email provider may send for: a domain whose DNS records (SPF, DMARC)
   do not allow it gets its emails refused.
 - With Gmail, `SMTP_PASS` is an [app password](https://myaccount.google.com/apppasswords) of the account that
@@ -188,6 +212,8 @@ The app then answers on `127.0.0.1:3010` (`APP_PORT`), for this server only. HTT
   turn on the notifications in Finéa's settings and use the button that sends a test.
 - `/api/health` answers 200 as long as the app reaches its database: have a monitoring service call it. One
   that runs on the same server cannot tell when the whole server stops.
+- `/api/health/backups` answers 200 when the latest copy is less than 36 hours old and the last restore test
+  passed, otherwise 503: have it watched too. `docker compose exec app node dist/src/check-backup.js` tests now.
 - `ALERT_EMAIL` receives an email when the app records an error, at most once a day for each one. A
   complete stop sends nothing: that is what the monitoring service is for.
 - Backups go to `BACKUP_PATH`, on the same server, between midnight and 1 a.m.: they must then leave it.
@@ -204,14 +230,31 @@ plakar at "@<store>" backup -check -ignore '*.partiel' /home/<you>/finea/sauvega
 - Keep its passphrase somewhere else than on the server: without it, nothing can be restored.
 - To get a copy back: `plakar at "@<store>" restore -to ./rendu <snapshot>`, which gives `rendu/sauvegardes/`.
 
-To restore a copy, **which replaces everything in the database**:
+#### Going back
+
+To restore a copy, or to undo an update that failed. The copy goes into a new database, which then takes the place of
+the other one. Do not restore over the current database: the tables that a failed version added would stay, and
+the next update would fail on them.
 
 ```bash
 docker compose stop app
-docker compose exec -T db pg_restore -U finea -d finea --clean --if-exists --no-owner \
-  --single-transaction < sauvegardes/finea-base-2026-12-25.dump
-docker compose up -d
+docker compose exec -T db createdb -U finea finea_retour
+docker compose exec -T db pg_restore -U finea -d finea_retour --no-owner --exit-on-error \
+  < sauvegardes/finea-avant-20261225220000-2026-12-30-193033.dump
+docker compose exec -T db psql -U finea -d postgres \
+  -c 'ALTER DATABASE finea RENAME TO finea_avant' -c 'ALTER DATABASE finea_retour RENAME TO finea'
 ```
+
+For a copy that ends with `.enc`, the third command becomes:
+
+```bash
+BACKUP_KEY=<the key> openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BACKUP_KEY -in sauvegardes/<copy>.dump.enc \
+  | docker compose exec -T db pg_restore -U finea -d finea_retour --no-owner --exit-on-error
+```
+
+After a failed update, also put the previous version of the code back (`git checkout <commit>` in a clone, or the
+previous copy with `rsync`): the same one would try the same migration again. Then `docker compose up -d --build`.
+Once all is well, `docker compose exec db dropdb -U finea finea_avant` frees the space.
 
 ### With Komodo
 
@@ -239,14 +282,15 @@ Then create a Stack from a Git repository:
 - To update: `git push`, then **Deploy**.
 - The folder and the file to back up are `/srv/finea/sauvegardes` and the `.env` that Komodo writes, by default
   `/etc/komodo/stacks/finea/.env`.
+- To go back after a failed update, `git revert` the commit, push, then **Deploy**, once the database is restored.
 - To restore, run the commands above in `/etc/komodo/stacks/finea`, reading the copy from `/srv/finea/sauvegardes`;
   add `-p <name>` if the Stack is not named `finea`.
 - HTTPS and the rest of this section do not change.
 
 ### Without Docker
 
-Build both sides (`npm run build`), start `backend/` with `npm start`,
-`NODE_ENV=production` and `SESSION_SECRET`. It serves `frontend/dist` itself. Behind a proxy, set
+Build both sides (`npm run build`). In `backend/`, with `NODE_ENV=production`, `SESSION_SECRET` and `BACKUP_DIR`:
+`node dist/src/upgrade.js && npm start`, which copies the database before changing it. It serves `frontend/dist` itself. Behind a proxy, set
 `TRUST_PROXY_HOPS` to the number of proxies, otherwise nobody can sign in, and let it accept request
 bodies of 15 MB.
 

@@ -71,6 +71,12 @@ export function describeActivity({ actorName, action, subject, details }: Activi
           item: currencyLabel(details.currency)
         });
       }
+      if (details.thresholdCents !== undefined) {
+        return t("{name} a fixé le seuil d'alerte du foyer à {amount}", {
+          ...params,
+          amount: formatCents(details.thresholdCents)
+        });
+      }
       if (details.amountCents !== undefined)
         return t("{name} a ajusté le solde du foyer à {amount}", params);
       return t("{name} a renommé le foyer « {item} »", params);

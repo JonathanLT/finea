@@ -22,6 +22,7 @@ interface ProjectedOccurrence {
   date: string;
   type: TransactionType;
   category: string;
+  note: string | null;
   amountCents: number;
   accountId: string | null;
   toAccountId: string | null;
@@ -191,6 +192,7 @@ async function overviewOf(
             date: date.toISOString().slice(0, 10),
             type: rule.type,
             category: rule.category,
+            note: rule.note,
             amountCents: rule.amountCents,
             accountId: rule.accountId,
             toAccountId: rule.toAccountId,

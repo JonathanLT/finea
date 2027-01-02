@@ -20,6 +20,11 @@
 - Q: Two people share a computer. How does the second one sign in, when Google silently signs the first one in again? → A: Finéa always asks Google to show the account chooser (`prompt=select_account`). A sign-in lasts 30 days, so the extra click is rare.
 - Q: The invited person opens the link where someone else is signed in, often whoever invited them. What can they do? → A: The page says which account is open on the device and offers, beside joining with it, to use another Google account; theirs then replaces it on this device.
 
+### Session 2026-12-30
+
+- Q: Que change la spec 045 ? → A: Une première connexion ne crée un compte que pour une personne invitée, ou dont
+  l'adresse est autorisée par le réglage de l'installation. Un compte existant se connecte toujours.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Sign in with Google (Priority: P1)

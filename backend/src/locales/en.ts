@@ -191,6 +191,32 @@ const messages = {
   "Cette échéance n'est plus la prochaine. Rechargez la page, puis réessayez.":
     "This occurrence is no longer the next one. Reload the page, then try again.",
   "Les notifications de Finéa arrivent bien sur cet appareil":
-    "Finéa's notifications reach this device"
+    "Finéa's notifications reach this device",
+  "Vous administrez déjà 5 foyers. Pour en créer un autre, supprimez-en un, ou quittez-le après y avoir nommé un autre administrateur.":
+    "You already administer 5 households. To create another, delete one, or leave it after naming another administrator.",
+  "Vous avez envoyé beaucoup d'invitations aujourd'hui. Vous pourrez en envoyer d'autres dans {count} heure.|Vous avez envoyé beaucoup d'invitations aujourd'hui. Vous pourrez en envoyer d'autres dans {count} heures.":
+    "You have sent many invitations today. You can send more in {count} hour.|You have sent many invitations today. You can send more in {count} hours.",
+  "Cette personne a déjà reçu plusieurs invitations. Demandez-lui de regarder ses courriers indésirables, ou réessayez dans {count} heure.|Cette personne a déjà reçu plusieurs invitations. Demandez-lui de regarder ses courriers indésirables, ou réessayez dans {count} heures.":
+    "This person has already received several invitations. Ask them to check their spam folder, or try again in {count} hour.|This person has already received several invitations. Ask them to check their spam folder, or try again in {count} hours.",
+  "Les justificatifs de votre foyer prennent toute la place prévue. Supprimez-en d'anciens, ou joignez un fichier plus léger.":
+    "Your household's receipts take up all the space provided. Delete old ones, or attach a smaller file.",
+  "Finéa n'a plus de place pour les justificatifs. Prévenez la personne qui gère le serveur.":
+    "Finéa has no more room for receipts. Tell the person who runs the server.",
+  "Finéa reçoit trop de demandes de votre part. Réessayez dans une minute.":
+    "Finéa is receiving too many requests from you. Try again in a minute.",
+  "Le seuil d'alerte ne peut pas être négatif.": "The alert threshold cannot be negative.",
+  "Votre solde est négatif aujourd'hui, et devrait descendre à {amount} le {date}.":
+    "Your balance is negative today, and should go down to {amount} on {date}.",
+  "Votre solde est négatif aujourd'hui : {amount}.": "Your balance is negative today: {amount}.",
+  "Votre solde devrait passer sous zéro le {first}, et descendre à {amount} le {date}.":
+    "Your balance should go below zero on {first}, and down to {amount} on {date}.",
+  "Votre solde devrait descendre à {amount} le {date}.":
+    "Your balance should go down to {amount} on {date}.",
+  "Avec vos dépenses habituelles, votre solde pourrait descendre à {amount} le {date}.":
+    "With your usual spending, your balance could go down to {amount} on {date}.",
+  "Votre solde devrait descendre à {amount} le {date}, sous le seuil de {threshold} que vous avez choisi.":
+    "Your balance should go down to {amount} on {date}, below the {threshold} threshold you chose.",
+  "Votre solde est de {amount} aujourd'hui, sous le seuil de {threshold} que vous avez choisi.":
+    "Your balance is {amount} today, below the {threshold} threshold you chose."
 };
 export default messages;

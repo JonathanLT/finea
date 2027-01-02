@@ -23,9 +23,13 @@ import { alertsRouter } from "./modules/alerts/alerts.routes.js";
 import { exportsRouter } from "./modules/exports/exports.routes.js";
 import { receiptsRouter } from "./modules/receipts/receipts.routes.js";
 import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
+import { backupsAreFine } from "./modules/backups/restore-check.service.js";
 import { serveFrontend } from "./lib/frontend.js";
 import { prisma } from "./lib/prisma.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { limitRequests } from "./middleware/rateLimit.js";
+import { requireAuth } from "./middleware/requireAuth.js";
+import { requireFoyerMember } from "./middleware/requireFoyerMember.js";
 import { isDegraded, recordDuration } from "./modules/observability/performance-baseline.js";
 import {
   captureSignalement,
@@ -65,15 +69,15 @@ export function createApp() {
     }
   });
 
+  // Apart from the one above: late copies must not make the app pass for stopped (046 FR-013).
+  app.get("/api/health/backups", async (_req, res) => {
+    const fine = await backupsAreFine().catch(() => false);
+    res.status(fine ? 200 : 503).json({ status: fine ? "ok" : "late" });
+  });
+
   // Unset, X-Forwarded-For is ignored: any client can forge it to dodge the rate limits.
   app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS) || false);
 
-  // A larger body limit than the app-wide default below, scoped to the two import
-  // endpoints whose request carries the uploaded CSV text (research.md #3, FR-010). Must be
-  // registered before the app-wide express.json() so it parses the body first; the later
-  // one then sees req._body already set and skips re-parsing.
-  app.use("/api/foyers/:foyerId/imports", express.json({ limit: "15mb" }));
-  app.use(express.json());
   app.use(
     session({
       store: new PgSession({ pool: pgPool, createTableIfMissing: true }),
@@ -121,6 +125,21 @@ export function createApp() {
     req.observabilityFoyerId = req.params.foyerId;
     next();
   });
+
+  app.use("/api", limitRequests());
+
+  // A larger body limit than the app-wide default below, scoped to the two import
+  // endpoints whose request carries the uploaded CSV text (research.md #3, FR-010). Must be
+  // registered before the app-wide express.json() so it parses the body first; the later
+  // one then sees req._body already set and skips re-parsing. Only for a member: such a body
+  // from anyone else is refused without being read (045 FR-017).
+  app.use(
+    "/api/foyers/:foyerId/imports",
+    requireAuth,
+    requireFoyerMember,
+    express.json({ limit: "15mb" })
+  );
+  app.use(express.json());
 
   app.use("/api/auth", authRouter);
   app.use("/api/notifications", notificationsRouter);

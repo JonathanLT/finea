@@ -18,6 +18,10 @@ il faut tout supprimer un par un, ou supprimer le foyer et réinviter chacun.
 - Q: Et l'activité du foyer ? → A: Elle reste : une entrée du journal ne peut pas être supprimée
   (spec 014). La remise à zéro y est elle-même inscrite.
 
+### Session 2026-12-30
+
+- Q: Que devient le seuil d'alerte (047) ? → A: Il revient à 0, comme le solde de départ.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Repartir à zéro sans refaire le foyer (Priority: P1)

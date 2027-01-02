@@ -94,6 +94,9 @@ authRouter.get("/google/callback", async (req, res, next) => {
     await signIn(req, user.id);
     res.redirect(FRONTEND_ORIGIN);
   } catch (err) {
+    if (err instanceof HttpError && err.status === 403) {
+      return res.redirect(`${FRONTEND_ORIGIN}/auth?error=invitation_only`);
+    }
     // This is a full-page navigation: a refusal belongs on the sign-in page, not in raw JSON.
     if (err instanceof HttpError) return res.redirect(authFailUrl);
     next(err);

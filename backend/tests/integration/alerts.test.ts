@@ -36,7 +36,7 @@ describe("Proactive alerts (012)", () => {
 
   it("stays silent when nothing is due and the month ends above zero", async () => {
     await record("income", "salaire", 100000);
-    expect(await alerts()).toEqual({ alerts: [], upcoming: [] });
+    expect(await alerts()).toMatchObject({ alerts: [], upcoming: [] });
   });
 
   it("warns about a negative end of month, with the shortfall", async () => {

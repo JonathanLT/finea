@@ -1,15 +1,26 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CircleCheck, Info } from "lucide-react";
-import { dashboardApi, type MonthlyOverview } from "../services/dashboardApi.js";
+import {
+  dashboardApi,
+  type DailyProjection,
+  type MonthlyOverview
+} from "../services/dashboardApi.js";
 import { errorMessage } from "../services/apiClient.js";
 import { CATEGORY_LABELS } from "../services/transactionsApi.js";
 import { formatCents, formatSignedCents } from "../lib/currency.js";
-import { currentMonth, formatMonthLabel, shiftMonth, shortMonth } from "../lib/dates.js";
+import {
+  currentMonth,
+  formatDate,
+  formatMonthLabel,
+  shiftMonth,
+  shortMonth
+} from "../lib/dates.js";
 import { everydayCents } from "../lib/insights.js";
 import { usePeriod } from "../lib/useMonth.js";
 import { useFoyer } from "../components/AppLayout.js";
 import BalanceChart from "../components/BalanceChart.js";
+import DailyChart from "../components/DailyChart.js";
 import CategoryIcon from "../components/CategoryIcon.js";
 import PageHeader from "../components/PageHeader.js";
 import PeriodToggle from "../components/PeriodToggle.js";
@@ -19,26 +30,46 @@ export default function ProjectionsPage() {
   const { foyer } = useFoyer();
   const [months, setMonths] = usePeriod();
   const [range, setRange] = useState<MonthlyOverview[] | null>(null);
+  const [daily, setDaily] = useState<DailyProjection | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let stale = false;
     setError(null);
-    dashboardApi
-      .getRange(foyer.id, shiftMonth(currentMonth(), months - 1), months)
-      .then((r) => !stale && setRange(r))
+    Promise.all([
+      dashboardApi.getRange(foyer.id, shiftMonth(currentMonth(), months - 1), months),
+      // A copy kept offline by an older version has none: the rest of the page does without it.
+      dashboardApi.daily(foyer.id).catch(() => null)
+    ])
+      .then(([range, daily]) => {
+        if (stale) return;
+        setRange(range);
+        setDaily(daily);
+      })
       .catch((err) => !stale && setError(errorMessage(err)));
     return () => {
       stale = true;
     };
   }, [foyer.id, months]);
 
+  // The dashboard links to #daily, which the browser looks for before the page is rendered.
+  const loaded = daily !== null;
+  useEffect(() => {
+    if (loaded && window.location.hash === "#daily") {
+      document.getElementById("daily")?.scrollIntoView();
+    }
+  }, [loaded]);
+
   const last = range?.[range.length - 1];
   const change = last ? last.endOfMonthBalanceCents - last.currentBalanceCents : 0;
   const planned = range?.some((o) => o.upcomingOccurrences.length > 0);
   const moving = planned || (last !== undefined && everydayCents(last) > 0);
-  // A month that ends below zero raises an alert: nothing here may say otherwise (026 FR-016).
-  const onTrack = moving && change >= 0 && range![0].endOfMonthBalanceCents >= 0;
+  const thresholdCents = foyer.alertThresholdCents ?? 0;
+  const low = daily && daily.lowPoint.amountCents < thresholdCents ? daily.lowPoint : null;
+  // A month that ends or dips too low raises an alert: nothing here may say otherwise (026 FR-016,
+  // 047 FR-011).
+  const endsWell = range !== null && range[0].endOfMonthBalanceCents >= 0;
+  const onTrack = moving && change >= 0 && endsWell && !low;
   const MessageIcon = onTrack ? CircleCheck : Info;
 
   return (
@@ -114,9 +145,14 @@ export default function ProjectionsPage() {
                 : onTrack
                   ? t("Votre budget reste sur une bonne trajectoire.")
                   : change >= 0
-                    ? t(
-                        "Votre solde remonte sur la période, mais ce mois-ci devrait finir en négatif."
-                      )
+                    ? endsWell && low
+                      ? t(
+                          "Votre solde remonte sur la période, mais son point bas est de {amount} le {date}.",
+                          { amount: formatCents(low.amountCents), date: formatDate(low.date) }
+                        )
+                      : t(
+                          "Votre solde remonte sur la période, mais ce mois-ci devrait finir en négatif."
+                        )
                     : t("Vos dépenses prévues dépassent vos revenus prévus sur la période.")}
             </p>
             {moving && (
@@ -132,6 +168,23 @@ export default function ProjectionsPage() {
               </Link>
             )}
           </section>
+          {daily && (
+            <section
+              id="daily"
+              aria-labelledby="daily-title"
+              className="card scroll-mt-lg p-xl lg:col-span-2"
+            >
+              <h2 id="daily-title" className="mb-lg text-lg font-semibold">
+                {t("Votre solde jour par jour")}
+              </h2>
+              {/* A new day shifts the days: the one selected must not point past the last. */}
+              <DailyChart
+                key={daily.days[0].date}
+                projection={daily}
+                thresholdCents={thresholdCents}
+              />
+            </section>
+          )}
           <Breakdown foyerId={foyer.id} range={range} last={last} />
         </div>
       )}

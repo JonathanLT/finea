@@ -35,6 +35,11 @@
 
 - Q: Can the invitation be sent from the email of the person who invites? → A: Its subject names them by their email ("<email> vous invite à participer au foyer <name>") and replies go to them; the sending address stays Finéa's, since mail providers refuse an address the sending server may not use.
 
+### Session 2026-12-30
+
+- Q: Que change la spec 045 ? → A: Un membre administre au plus 5 foyers. Il demande au plus 10 envois d'invitation par
+  24 heures, et une même adresse en reçoit au plus 3, tous foyers confondus.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Create a foyer (Priority: P1)

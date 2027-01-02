@@ -22,6 +22,12 @@
 - Q : L'alerte de solde négatif (FR-001) compte-t-elle les dépenses courantes estimées ? → R : Oui, comme
   le solde affiché (026). Si le solde n'est négatif qu'à cause d'elles, c'est un avertissement.
 
+### Session 2026-12-30
+
+- Q: Que change la spec 047 ? → A: Une alerte s'ajoute quand le solde doit passer sous le seuil du foyer avant la fin du
+  mois. Les alertes existantes ne changent pas, et celle de fin de mois reste seule quand le point bas n'apprend rien de
+  plus.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Alerte de solde prévisionnel négatif (Priority: P1)

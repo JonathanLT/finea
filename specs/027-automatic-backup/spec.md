@@ -52,6 +52,12 @@ le dossier de mon choix, afin de ne perdre au pire qu'une journée.
   comme Plakar les prend : Finéa dépose sa copie du jour dans un dossier, l'outil l'emporte, chiffrée, avec les
   réglages (`.env`).
 
+### Session 2026-12-30
+
+- Q: Que change la spec 046 ? → A: Les copies peuvent être chiffrées avec une clé. Chacune est accompagnée de ce
+  qu'elle doit contenir, et la plus récente est restaurée à l'essai chaque semaine. Les 5 dernières copies faites
+  avant une mise à jour s'ajoutent aux 30 quotidiennes (FR-003).
+
 ## Requirements *(mandatory)*
 
 - **FR-001**: Le serveur DOIT copier la base entière une fois par jour dans le dossier configuré.

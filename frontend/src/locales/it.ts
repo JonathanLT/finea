@@ -778,6 +778,29 @@ const messages: Messages = {
   "Date des copies": "Data delle copie",
   "Supprimer la sélection ?": "Eliminare la selezione?",
   "{count} transaction sera supprimée pour toujours.|{count} transactions seront supprimées pour toujours.":
-    "{count} movimento sarà eliminato per sempre.|{count} movimenti saranno eliminati per sempre."
+    "{count} movimento sarà eliminato per sempre.|{count} movimenti saranno eliminati per sempre.",
+  "Finéa est accessible sur invitation. Si vous en avez reçu une, ouvrez le lien de l'e-mail.":
+    "Finéa è accessibile su invito. Se ne hai ricevuto uno, apri il link nell'e-mail.",
+  "Justificatifs : {used} sur {limit}.": "Ricevute: {used} su {limit}.",
+  "Il reste peu de place. Supprimez d'anciens justificatifs pour pouvoir en joindre d'autres.":
+    "Resta poco spazio. Elimina le vecchie ricevute per poterne allegare altre.",
+  "Point bas estimé : {amount} le {date}": "Punto più basso stimato: {amount} il {date}",
+  "Point bas : {amount}, votre solde d'aujourd'hui":
+    "Punto più basso: {amount}, il tuo saldo di oggi",
+  "Seuil d'alerte : {amount}": "Soglia di avviso: {amount}",
+  Seuil: "Soglia",
+  "Jour affiché": "Giorno mostrato",
+  "{date} : {amount}": "{date}: {amount}",
+  "Voir tous les jours": "Vedi tutti i giorni",
+  "Aucun mouvement prévu.": "Nessun movimento previsto.",
+  "Votre solde jour par jour": "Il tuo saldo giorno per giorno",
+  "Votre solde remonte sur la période, mais son point bas est de {amount} le {date}.":
+    "Il tuo saldo risale nel periodo, ma il suo punto più basso è di {amount} il {date}.",
+  "Seuil d'alerte enregistré": "Soglia di avviso salvata",
+  "Seuil d'alerte ({symbol})": "Soglia di avviso ({symbol})",
+  "Finéa prévient tous les membres quand le solde du foyer doit passer sous ce montant.":
+    "Finéa avvisa tutti i membri quando il saldo della famiglia dovrebbe scendere sotto questo importo.",
+  "{name} a fixé le seuil d'alerte du foyer à {amount}":
+    "{name} ha fissato la soglia di avviso della famiglia a {amount}"
 };
 export default messages;

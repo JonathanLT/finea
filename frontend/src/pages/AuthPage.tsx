@@ -5,7 +5,7 @@ import { t } from "../lib/i18n.js";
 
 export default function AuthPage() {
   const [searchParams] = useSearchParams();
-  const failed = searchParams.get("error") === "google_failed";
+  const error = searchParams.get("error");
   const { state } = useLocation();
 
   return (
@@ -17,9 +17,13 @@ export default function AuthPage() {
           {t("Votre compte est supprimé.")}
         </p>
       )}
-      {failed && (
+      {error && (
         <p role="alert" className="mt-md text-sm text-expense-text">
-          {t("La connexion avec Google a échoué. Réessayez.")}
+          {error === "invitation_only"
+            ? t(
+                "Finéa est accessible sur invitation. Si vous en avez reçu une, ouvrez le lien de l'e-mail."
+              )
+            : t("La connexion avec Google a échoué. Réessayez.")}
         </p>
       )}
       <div className="mt-xl">

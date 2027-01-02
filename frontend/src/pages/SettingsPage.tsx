@@ -33,6 +33,8 @@ import InstallApp from "../components/InstallApp.js";
 import Modal from "../components/Modal.js";
 import NotificationSettings from "../components/NotificationSettings.js";
 import PageHeader from "../components/PageHeader.js";
+import ReceiptUsage from "../components/ReceiptUsage.js";
+import ThresholdSetting from "../components/ThresholdSetting.js";
 import TextFieldsForm from "../components/TextFieldsForm.js";
 import { toast } from "../components/Toaster.js";
 import { t } from "../lib/i18n.js";
@@ -137,6 +139,8 @@ export default function SettingsPage() {
               {t("Seul un administrateur peut changer la devise.")}
             </p>
           )}
+          <ThresholdSetting />
+          <ReceiptUsage foyerId={foyer.id} />
         </>
       )
     },
